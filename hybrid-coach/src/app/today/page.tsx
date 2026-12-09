@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
+import LogoutButton from '@/components/LogoutButton';
 
 export const instant = false;
 
@@ -17,12 +18,23 @@ export default async function AthleteToday() {
     .eq('id', user.id)
     .single();
 
+  const displayName =
+    profile?.full_name ||
+    (user.user_metadata?.full_name as string | undefined) ||
+    user.email?.split('@')[0] ||
+    'Atleta';
+
   return (
     <main className="min-h-screen bg-zinc-950 p-6 text-zinc-100">
-      <h1 className="text-2xl font-bold">Treino de Hoje</h1>
-      <p className="mt-2 text-zinc-400">
-        Olá, <span className="text-emerald-400">{profile?.full_name}</span>.
-      </p>
+      <div className="mx-auto flex max-w-2xl items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Treino de Hoje</h1>
+          <p className="mt-1 text-zinc-400">
+            Olá, <span className="text-emerald-400">{displayName}</span>.
+          </p>
+        </div>
+        <LogoutButton />
+      </div>
     </main>
   );
 }
