@@ -70,9 +70,13 @@ export default function TracksManager({
         setShowForm(false);
       }
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : 'Erro ao criar programação.'
-      );
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Erro ao criar programação.';
+      setError(message);
     } finally {
       setLoading(false);
     }

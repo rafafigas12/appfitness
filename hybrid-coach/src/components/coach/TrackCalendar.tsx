@@ -7,6 +7,7 @@ import {
   type BlockType,
   type ParsedBlock,
 } from '@/lib/parser/wodParser';
+import TrackResults, { type CoachWorkoutLog } from './TrackResults';
 import {
   Calendar,
   ChevronLeft,
@@ -66,9 +67,11 @@ const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 export default function TrackCalendar({
   trackId,
   initialWorkouts,
+  initialLogs,
 }: {
   trackId: string;
   initialWorkouts: WorkoutRecord[];
+  initialLogs: CoachWorkoutLog[];
 }) {
   const [workouts, setWorkouts] = useState<WorkoutRecord[]>(initialWorkouts);
   const [weekStart, setWeekStart] = useState<Date>(() => getMonday(new Date()));
@@ -432,6 +435,8 @@ export default function TrackCalendar({
           )}
         </div>
       </div>
+
+      <TrackResults initialLogs={initialLogs} selectedDate={selectedDate} />
     </div>
   );
 }

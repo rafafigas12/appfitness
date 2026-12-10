@@ -4,6 +4,11 @@ import { createClient } from '@/lib/supabase/server';
 import TrackCalendar, {
   type WorkoutRecord,
 } from '@/components/coach/TrackCalendar';
+import TrackAthletes, {
+  type TrackMember,
+} from '@/components/coach/TrackAthletes';
+import type { CoachWorkoutLog } from '@/components/coach/TrackResults';
+import type { ParsedBlock } from '@/lib/parser/wodParser';
 import { ArrowLeft } from 'lucide-react';
 
 export const instant = false;
@@ -37,6 +42,64 @@ export default async function TrackDetailPage({
     .eq('track_id', track.id)
     .order('scheduled_date', { ascending: true });
 
+  const { data: rawMembers } = await supabase
+    .from('track_memberships')
+    .select('id, status, athlete_id, profiles(full_name, email)')
+    .eq('track_id', track.id)
+    .order('joined_at', { ascending: false });
+
+  const initialMembers: TrackMember[] = (rawMembers ?? []).map((row) => {
+    const profile = Array.isArray(row.profiles)
+      ? row.profiles[0]
+      : row.profiles;
+    return {
+      id: row.id,
+      status: row.status,
+      athlete_id: row.athlete_id,
+      full_name: profile?.full_name ?? 'Atleta',
+      email: profile?.email ?? '',
+    };
+  });
+
+  // Carrega os registos de treino submetidos pelos atletas neste track
+  const workoutIds = (workouts ?? []).map((w) => w.id);
+  let initialLogs: CoachWorkoutLog[] = [];
+
+  if (workoutIds.length > 0) {
+    const { data: rawLogs } = await supabase
+      .from('workout_logs')
+      .select(
+        'id, workout_id, athlete_id, results, rpe, athlete_notes, coach_feedback_text, completed_at, profiles(full_name, email), workouts(id, title, scheduled_date, blocks)'
+      )
+      .in('workout_id', workoutIds)
+      .order('completed_at', { ascending: false });
+
+    initialLogs = (rawLogs ?? []).map((row) => {
+      const profile = Array.isArray(row.profiles)
+        ? row.profiles[0]
+        : row.profiles;
+      const workout = Array.isArray(row.workouts)
+        ? row.workouts[0]
+        : row.workouts;
+
+      return {
+        id: row.id,
+        workout_id: row.workout_id,
+        athlete_id: row.athlete_id,
+        athlete_name: profile?.full_name ?? 'Atleta',
+        athlete_email: profile?.email ?? '',
+        workout_title: workout?.title ?? 'Treino',
+        scheduled_date: workout?.scheduled_date ?? '',
+        workout_blocks: (workout?.blocks as ParsedBlock[]) ?? [],
+        results: (row.results as CoachWorkoutLog['results']) ?? {},
+        rpe: row.rpe,
+        athlete_notes: row.athlete_notes,
+        coach_feedback_text: row.coach_feedback_text,
+        completed_at: row.completed_at,
+      };
+    });
+  }
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
       <header className="border-b border-zinc-800 bg-zinc-900/50">
@@ -58,10 +121,12 @@ export default async function TrackDetailPage({
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-6 py-8">
+      <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
+        <TrackAthletes trackId={track.id} initialMembers={initialMembers} />
         <TrackCalendar
           trackId={track.id}
           initialWorkouts={(workouts as WorkoutRecord[]) ?? []}
+          initialLogs={initialLogs}
         />
       </div>
     </main>

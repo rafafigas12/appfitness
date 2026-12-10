@@ -1,6 +1,12 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
+import AthleteDayView, {
+  type AthleteTrack,
+  type AthleteWorkout,
+  type WorkoutLogRecord,
+} from '@/components/athlete/AthleteDayView';
+import type { ParsedBlock } from '@/lib/parser/wodParser';
 
 export const instant = false;
 
@@ -18,22 +24,96 @@ export default async function AthleteToday() {
     .eq('id', user.id)
     .single();
 
-  const displayName =
-    profile?.full_name ||
-    (user.user_metadata?.full_name as string | undefined) ||
-    user.email?.split('@')[0] ||
-    'Atleta';
+  // 1. Tracks ativos do atleta
+  const { data: memberships } = await supabase
+    .from('track_memberships')
+    .select('track_id, tracks(id, name)')
+    .eq('athlete_id', user.id)
+    .eq('status', 'active');
+
+  const tracks: AthleteTrack[] = [];
+  const trackMap = new Map<string, string>();
+
+  for (const m of memberships ?? []) {
+    const t = Array.isArray(m.tracks) ? m.tracks[0] : m.tracks;
+    if (t?.id && !trackMap.has(t.id)) {
+      trackMap.set(t.id, t.name);
+      tracks.push({ id: t.id, name: t.name });
+    }
+  }
+  const trackIds = Array.from(trackMap.keys());
+
+  // 2. Treinos de todos os tracks do atleta
+  let workouts: AthleteWorkout[] = [];
+  if (trackIds.length > 0) {
+    const { data: rawWorkouts } = await supabase
+      .from('workouts')
+      .select('id, track_id, scheduled_date, title, coach_notes, blocks')
+      .in('track_id', trackIds)
+      .order('scheduled_date', { ascending: true });
+
+    workouts = (rawWorkouts ?? []).map((w) => ({
+      id: w.id,
+      track_id: w.track_id,
+      track_name: trackMap.get(w.track_id) ?? 'Programação',
+      scheduled_date: w.scheduled_date,
+      title: w.title,
+      coach_notes: w.coach_notes,
+      blocks: (w.blocks as ParsedBlock[]) ?? [],
+    }));
+  }
+
+  // 3. Benchmarks do atleta
+  const { data: rawBenchmarks } = await supabase
+    .from('athlete_benchmarks')
+    .select('metric_key, metric_value')
+    .eq('athlete_id', user.id);
+
+  const initialBenchmarks: Record<string, number> = {};
+  for (const b of rawBenchmarks ?? []) {
+    initialBenchmarks[b.metric_key] = Number(b.metric_value);
+  }
+
+  // 4. Registos já feitos pelo atleta
+  const { data: rawLogs } = await supabase
+    .from('workout_logs')
+    .select('id, workout_id, results, rpe, athlete_notes, coach_feedback_text')
+    .eq('athlete_id', user.id);
+
+  const initialLogs: Record<string, WorkoutLogRecord> = {};
+  for (const l of rawLogs ?? []) {
+    initialLogs[l.workout_id] = {
+      id: l.id,
+      workout_id: l.workout_id,
+      results: (l.results as WorkoutLogRecord['results']) ?? {},
+      rpe: l.rpe,
+      athlete_notes: l.athlete_notes,
+      coach_feedback_text: l.coach_feedback_text,
+    };
+  }
 
   return (
-    <main className="min-h-screen bg-zinc-950 p-6 text-zinc-100">
-      <div className="mx-auto flex max-w-2xl items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Treino de Hoje</h1>
-          <p className="mt-1 text-zinc-400">
-            Olá, <span className="text-emerald-400">{displayName}</span>.
-          </p>
+    <main className="min-h-screen bg-zinc-950 text-zinc-100">
+      <header className="border-b border-zinc-800 bg-zinc-900/50">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-4">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+              Área do Atleta
+            </span>
+            <h1 className="text-lg font-bold">{profile?.full_name}</h1>
+          </div>
+          <LogoutButton />
         </div>
-        <LogoutButton />
+      </header>
+
+      <div className="mx-auto max-w-2xl px-4 py-6">
+        <AthleteDayView
+          athleteId={user.id}
+          tracks={tracks}
+          workouts={workouts}
+          initialBenchmarks={initialBenchmarks}
+          initialLogs={initialLogs}
+        />
       </div>
     </main>
   );

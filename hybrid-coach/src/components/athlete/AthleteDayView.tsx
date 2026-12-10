@@ -1,0 +1,791 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import type { BlockType, ParsedBlock } from '@/lib/parser/wodParser';
+import {
+  BENCHMARK_LIST,
+  calculateRunPace,
+  calculateTargetLoad,
+  detectStrengthBenchmark,
+  formatSecondsToTime,
+  parseTimeToSeconds,
+} from '@/lib/calculators/hybridMath';
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Dumbbell,
+  MessageSquare,
+  Save,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+
+export interface AthleteTrack {
+  id: string;
+  name: string;
+}
+
+export interface AthleteWorkout {
+  id: string;
+  track_id: string;
+  track_name: string;
+  scheduled_date: string;
+  title: string;
+  coach_notes: string | null;
+  blocks: ParsedBlock[];
+}
+
+export interface BlockLogEntry {
+  done: boolean;
+  result: string;
+  rpe: number;
+}
+
+export interface WorkoutLogRecord {
+  id?: string;
+  workout_id: string;
+  results: {
+    blocks?: Record<string, BlockLogEntry>;
+    summary?: string;
+  };
+  rpe: number | null;
+  athlete_notes: string | null;
+  coach_feedback_text?: string | null;
+}
+
+const BLOCK_STYLES: Record<BlockType, { label: string; badge: string }> = {
+  strength: {
+    label: 'Força',
+    badge: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  },
+  metcon: {
+    label: 'Metcon / WOD',
+    badge: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+  },
+  endurance: {
+    label: 'Endurance / Hyrox',
+    badge: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
+  },
+  accessory: {
+    label: 'Acessório',
+    badge: 'bg-zinc-800 text-zinc-300 border-zinc-700',
+  },
+};
+
+const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+function getMonday(date: Date): Date {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  d.setDate(diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function formatDateISO(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function buildAllBlockLogs(
+  workouts: AthleteWorkout[],
+  initialLogs: Record<string, WorkoutLogRecord>
+): Record<string, Record<string, BlockLogEntry>> {
+  const result: Record<string, Record<string, BlockLogEntry>> = {};
+  for (const workout of workouts) {
+    const savedBlocks = initialLogs[workout.id]?.results?.blocks ?? {};
+    const map: Record<string, BlockLogEntry> = {};
+    for (const block of workout.blocks) {
+      const saved = savedBlocks[block.id];
+      map[block.id] = {
+        done: saved?.done ?? false,
+        result: saved?.result ?? '',
+        rpe: saved?.rpe ?? 7,
+      };
+    }
+    result[workout.id] = map;
+  }
+  return result;
+}
+
+export default function AthleteDayView({
+  athleteId,
+  tracks,
+  workouts,
+  initialBenchmarks,
+  initialLogs,
+}: {
+  athleteId: string;
+  tracks: AthleteTrack[];
+  workouts: AthleteWorkout[];
+  initialBenchmarks: Record<string, number>;
+  initialLogs: Record<string, WorkoutLogRecord>;
+}) {
+  const [weekStart, setWeekStart] = useState<Date>(() => getMonday(new Date()));
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    formatDateISO(new Date())
+  );
+
+  // Controla que blocos de programação estão abertos (se só tiver 1, abre logo)
+  const [expandedTracks, setExpandedTracks] = useState<Record<string, boolean>>(
+    () => (tracks.length === 1 ? { [tracks[0].id]: true } : {})
+  );
+
+  // Benchmarks do atleta
+  const [benchmarks, setBenchmarks] =
+    useState<Record<string, number>>(initialBenchmarks);
+  const [showBenchmarks, setShowBenchmarks] = useState(false);
+  const [bmInputs, setBmInputs] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const def of BENCHMARK_LIST) {
+      const val = initialBenchmarks[def.key];
+      if (val !== undefined) {
+        map[def.key] =
+          def.unit === 'time' ? formatSecondsToTime(val) : String(val);
+      } else {
+        map[def.key] = '';
+      }
+    }
+    return map;
+  });
+  const [savingBm, setSavingBm] = useState(false);
+
+  // Registos por treino
+  const [logs, setLogs] =
+    useState<Record<string, WorkoutLogRecord>>(initialLogs);
+  const [blockLogsByWorkout, setBlockLogsByWorkout] = useState<
+    Record<string, Record<string, BlockLogEntry>>
+  >(() => buildAllBlockLogs(workouts, initialLogs));
+
+  const [savingWorkoutId, setSavingWorkoutId] = useState<string | null>(null);
+  const [savedWorkoutId, setSavedWorkoutId] = useState<string | null>(null);
+
+  const weekDays = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(weekStart);
+      d.setDate(weekStart.getDate() + i);
+      const iso = formatDateISO(d);
+      const dayWorkouts = workouts.filter((w) => w.scheduled_date === iso);
+      const hasWorkout = dayWorkouts.length > 0;
+      const isCompleted =
+        hasWorkout && dayWorkouts.every((w) => Boolean(logs[w.id]));
+      return {
+        iso,
+        dayName: WEEKDAYS[i],
+        dayNum: d.getDate(),
+        hasWorkout,
+        isCompleted,
+      };
+    });
+  }, [weekStart, workouts, logs]);
+
+  function handleSelectDay(iso: string) {
+    setSelectedDate(iso);
+    setSavedWorkoutId(null);
+  }
+
+  function shiftWeek(days: number) {
+    const next = new Date(weekStart);
+    next.setDate(weekStart.getDate() + days);
+    setWeekStart(next);
+  }
+
+  function toggleTrack(trackId: string) {
+    setExpandedTracks((prev) => ({
+      ...prev,
+      [trackId]: !prev[trackId],
+    }));
+  }
+
+  function updateBlockLog(
+    workoutId: string,
+    blockId: string,
+    patch: Partial<BlockLogEntry>
+  ) {
+    if (savedWorkoutId === workoutId) setSavedWorkoutId(null);
+    setBlockLogsByWorkout((prev) => {
+      const currentWorkoutBlocks = prev[workoutId] ?? {};
+      const currentBlock = currentWorkoutBlocks[blockId] ?? {
+        done: false,
+        result: '',
+        rpe: 7,
+      };
+      return {
+        ...prev,
+        [workoutId]: {
+          ...currentWorkoutBlocks,
+          [blockId]: { ...currentBlock, ...patch },
+        },
+      };
+    });
+  }
+
+  async function handleSaveBenchmarks(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingBm(true);
+    try {
+      const supabase = createClient();
+      const rows: {
+        athlete_id: string;
+        metric_key: string;
+        metric_value: number;
+      }[] = [];
+      const updatedMap: Record<string, number> = { ...benchmarks };
+
+      for (const def of BENCHMARK_LIST) {
+        const raw = bmInputs[def.key]?.trim();
+        if (!raw) continue;
+        const parsed =
+          def.unit === 'time'
+            ? parseTimeToSeconds(raw)
+            : parseFloat(raw.replace(',', '.'));
+        if (parsed !== null && !Number.isNaN(parsed) && parsed > 0) {
+          rows.push({
+            athlete_id: athleteId,
+            metric_key: def.key,
+            metric_value: parsed,
+          });
+          updatedMap[def.key] = parsed;
+        }
+      }
+
+      if (rows.length > 0) {
+        const { error } = await supabase
+          .from('athlete_benchmarks')
+          .upsert(rows, { onConflict: 'athlete_id,metric_key' });
+        if (error) throw error;
+      }
+
+      setBenchmarks(updatedMap);
+      setShowBenchmarks(false);
+    } finally {
+      setSavingBm(false);
+    }
+  }
+
+  async function handleSaveLog(workoutId: string) {
+    setSavingWorkoutId(workoutId);
+    setSavedWorkoutId(null);
+
+    try {
+      const supabase = createClient();
+      const workoutBlockLogs = blockLogsByWorkout[workoutId] ?? {};
+      const entries = Object.values(workoutBlockLogs);
+      const doneEntries = entries.filter((e) => e.done);
+      const rpeSource = doneEntries.length > 0 ? doneEntries : entries;
+      const avgRpe =
+        rpeSource.length > 0
+          ? Math.round(
+              rpeSource.reduce((acc, item) => acc + item.rpe, 0) /
+                rpeSource.length
+            )
+          : null;
+
+      const payload = {
+        workout_id: workoutId,
+        athlete_id: athleteId,
+        results: { blocks: workoutBlockLogs },
+        rpe: avgRpe,
+      };
+
+      const { data, error } = await supabase
+        .from('workout_logs')
+        .upsert(payload, { onConflict: 'workout_id,athlete_id' })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setLogs((prev) => ({
+        ...prev,
+        [workoutId]: data as WorkoutLogRecord,
+      }));
+      setSavedWorkoutId(workoutId);
+    } finally {
+      setSavingWorkoutId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-5 pb-12">
+      {/* Barra superior: Benchmarks + Navegação Semanal */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setShowBenchmarks(!showBenchmarks)}
+          className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+          Os Meus Benchmarks (1RM & Ritmos)
+        </button>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => shiftWeek(-7)}
+            className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:text-white"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const today = new Date();
+              setWeekStart(getMonday(today));
+              handleSelectDay(formatDateISO(today));
+            }}
+            className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300"
+          >
+            Hoje
+          </button>
+          <button
+            type="button"
+            onClick={() => shiftWeek(7)}
+            className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:text-white"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Painel de Benchmarks */}
+      {showBenchmarks && (
+        <form
+          onSubmit={handleSaveBenchmarks}
+          className="space-y-4 rounded-2xl border border-emerald-500/30 bg-zinc-900 p-5"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-zinc-100">
+              Benchmarks para Cálculo Automático
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowBenchmarks(false)}
+              className="text-zinc-500 hover:text-zinc-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {BENCHMARK_LIST.map((def) => (
+              <div key={def.key}>
+                <label className="mb-1 block text-[11px] text-zinc-400">
+                  {def.label}
+                </label>
+                <input
+                  type="text"
+                  value={bmInputs[def.key] ?? ''}
+                  onChange={(e) =>
+                    setBmInputs((prev) => ({
+                      ...prev,
+                      [def.key]: e.target.value,
+                    }))
+                  }
+                  placeholder={def.placeholder}
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500"
+                />
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingBm}
+            className="w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+          >
+            {savingBm ? 'A guardar...' : 'Guardar Benchmarks'}
+          </button>
+        </form>
+      )}
+
+      {/* Barra Semanal Mobile-First */}
+      <div className="grid grid-cols-7 gap-1.5">
+        {weekDays.map((day) => {
+          const isSelected = day.iso === selectedDate;
+          return (
+            <button
+              key={day.iso}
+              type="button"
+              onClick={() => handleSelectDay(day.iso)}
+              className={`flex flex-col items-center rounded-xl border py-2 transition ${
+                isSelected
+                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400'
+                  : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'
+              }`}
+            >
+              <span className="text-[10px] uppercase">{day.dayName}</span>
+              <span className="mt-0.5 text-sm font-bold text-zinc-100">
+                {day.dayNum}
+              </span>
+              <span
+                className={`mt-1 h-1.5 w-1.5 rounded-full ${
+                  day.isCompleted
+                    ? 'bg-emerald-400'
+                    : day.hasWorkout
+                    ? 'bg-amber-400'
+                    : 'bg-transparent'
+                }`}
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Lista de Programações (Um bloco por cada track associado) */}
+      {tracks.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-zinc-800 p-10 text-center">
+          <Dumbbell className="mx-auto h-7 w-7 text-zinc-600" />
+          <p className="mt-3 text-sm font-medium text-zinc-300">
+            Ainda não estás associado a nenhuma programação
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Pede ao teu treinador para adicionar o teu email ao track.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {tracks.map((track) => {
+            const trackWorkouts = workouts.filter(
+              (w) =>
+                w.track_id === track.id && w.scheduled_date === selectedDate
+            );
+            const isExpanded = Boolean(expandedTracks[track.id]);
+
+            // Resumo de blocos concluídos nesta programação neste dia
+            const totalBlocks = trackWorkouts.reduce(
+              (sum, w) => sum + w.blocks.length,
+              0
+            );
+            const doneBlocks = trackWorkouts.reduce((sum, w) => {
+              const wLogs = blockLogsByWorkout[w.id] ?? {};
+              return (
+                sum + w.blocks.filter((b) => wLogs[b.id]?.done).length
+              );
+            }, 0);
+
+            return (
+              <section
+                key={track.id}
+                className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900"
+              >
+                {/* Cabeçalho clicável da Programação */}
+                <button
+                  type="button"
+                  onClick={() => toggleTrack(track.id)}
+                  className="flex w-full items-center justify-between gap-3 p-5 text-left transition hover:bg-zinc-800/40"
+                >
+                  <div>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                      Programação
+                    </span>
+                    <h2 className="mt-0.5 text-lg font-bold text-zinc-100">
+                      {track.name}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      {trackWorkouts.length > 0
+                        ? trackWorkouts.map((w) => w.title).join(' • ')
+                        : 'Sem treino publicado para este dia'}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {trackWorkouts.length > 0 ? (
+                      <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {doneBlocks}/{totalBlocks}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-400">
+                        Descanso
+                      </span>
+                    )}
+
+                    {isExpanded ? (
+                      <ChevronUp className="h-5 w-5 text-zinc-400" />
+                    ) : (
+                      <ChevronDown className="h-5 w-5 text-zinc-400" />
+                    )}
+                  </div>
+                </button>
+
+                {/* Conteúdo interno da Programação */}
+                {isExpanded && (
+                  <div className="border-t border-zinc-800 bg-zinc-950/60 p-4 space-y-6">
+                    {trackWorkouts.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-zinc-800 p-6 text-center">
+                        <Dumbbell className="mx-auto h-6 w-6 text-zinc-600" />
+                        <p className="mt-2 text-xs text-zinc-400">
+                          Dia de descanso ou sem treino publicado em{' '}
+                          <span className="font-semibold text-zinc-200">
+                            {track.name}
+                          </span>
+                          .
+                        </p>
+                      </div>
+                    ) : (
+                      trackWorkouts.map((workout) => {
+                        const workoutLog = logs[workout.id];
+                        const workoutBlocksState =
+                          blockLogsByWorkout[workout.id] ?? {};
+
+                        return (
+                          <div key={workout.id} className="space-y-4">
+                            {/* Título e Nota do Treinador */}
+                            <div className="space-y-3">
+                              <h3 className="text-base font-bold text-zinc-100">
+                                {workout.title}
+                              </h3>
+
+                              {workout.coach_notes && (
+                                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
+                                  <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                                  <div>
+                                    <span className="font-semibold text-amber-400">
+                                      Nota do Treinador:{' '}
+                                    </span>
+                                    {workout.coach_notes}
+                                  </div>
+                                </div>
+                              )}
+
+                              {workoutLog?.coach_feedback_text && (
+                                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs text-emerald-200">
+                                  <span className="font-semibold text-emerald-400">
+                                    Feedback do Treinador:{' '}
+                                  </span>
+                                  {workoutLog.coach_feedback_text}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Blocos do Treino */}
+                            <div className="space-y-3">
+                              {workout.blocks.map((block) => {
+                                const style =
+                                  BLOCK_STYLES[block.type] ??
+                                  BLOCK_STYLES.accessory;
+                                const matchedLift = detectStrengthBenchmark(
+                                  block.rawText
+                                );
+                                const athleteOneRm = matchedLift
+                                  ? benchmarks[matchedLift.key]
+                                  : undefined;
+
+                                const run5k = benchmarks['run_5k_sec'];
+                                const hasZ2 = /\b(z2|zone 2)\b/i.test(
+                                  block.rawText
+                                );
+
+                                const entry = workoutBlocksState[block.id] ?? {
+                                  done: false,
+                                  result: '',
+                                  rpe: 7,
+                                };
+
+                                return (
+                                  <div
+                                    key={block.id}
+                                    className={`rounded-2xl border p-4 transition ${
+                                      entry.done
+                                        ? 'border-emerald-500/40 bg-zinc-900'
+                                        : 'border-zinc-800 bg-zinc-900/70'
+                                    }`}
+                                  >
+                                    {/* Cabeçalho + Checkbox */}
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div className="flex items-center gap-3">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateBlockLog(
+                                              workout.id,
+                                              block.id,
+                                              { done: !entry.done }
+                                            )
+                                          }
+                                          aria-label={`Marcar bloco ${block.label} como feito`}
+                                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition ${
+                                            entry.done
+                                              ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
+                                              : 'border-zinc-700 bg-zinc-950 text-transparent hover:border-emerald-500/60'
+                                          }`}
+                                        >
+                                          <Check className="h-4 w-4 stroke-[3]" />
+                                        </button>
+
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-xs font-bold text-emerald-400">
+                                            {block.label}
+                                          </span>
+                                          <h4
+                                            className={`text-sm font-semibold ${
+                                              entry.done
+                                                ? 'text-zinc-400 line-through'
+                                                : 'text-zinc-100'
+                                            }`}
+                                          >
+                                            {block.title}
+                                          </h4>
+                                        </div>
+                                      </div>
+
+                                      <span
+                                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${style.badge}`}
+                                      >
+                                        {style.label}
+                                      </span>
+                                    </div>
+
+                                    {/* Prescrição */}
+                                    <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
+                                      {block.rawText}
+                                    </pre>
+
+                                    {/* Cargas automáticas */}
+                                    {block.detectedPercentages.length > 0 && (
+                                      <div className="mt-3 rounded-xl border border-amber-500/20 bg-zinc-950 p-3">
+                                        {matchedLift && athleteOneRm ? (
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-[11px] text-zinc-400">
+                                              {matchedLift.label} ({athleteOneRm}{' '}
+                                              kg):
+                                            </span>
+                                            {block.detectedPercentages.map(
+                                              (pct) => (
+                                                <span
+                                                  key={pct}
+                                                  className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300"
+                                                >
+                                                  {pct}% →{' '}
+                                                  {calculateTargetLoad(
+                                                    athleteOneRm,
+                                                    pct
+                                                  )}{' '}
+                                                  kg
+                                                </span>
+                                              )
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <p className="text-[11px] text-zinc-400">
+                                            Adiciona o teu 1RM em{' '}
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setShowBenchmarks(true)
+                                              }
+                                              className="font-semibold text-emerald-400 underline"
+                                            >
+                                              Benchmarks
+                                            </button>{' '}
+                                            para calcular os kg automaticamente.
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {/* Ritmo Z2 automático */}
+                                    {hasZ2 && run5k && (
+                                      <div className="mt-3 rounded-xl border border-sky-500/20 bg-zinc-950 p-3 text-xs text-sky-300">
+                                        Ritmo sugerido Z2 (base 5k):{' '}
+                                        <span className="font-bold">
+                                          {calculateRunPace(run5k, 45)} –{' '}
+                                          {calculateRunPace(run5k, 65)}
+                                        </span>
+                                      </div>
+                                    )}
+
+                                    {/* Resultados e RPE do bloco */}
+                                    <div className="mt-4 space-y-3 border-t border-zinc-800/80 pt-3.5">
+                                      <div>
+                                        <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+                                          Resultados e observações deste bloco
+                                        </label>
+                                        <textarea
+                                          rows={2}
+                                          value={entry.result}
+                                          onChange={(e) =>
+                                            updateBlockLog(
+                                              workout.id,
+                                              block.id,
+                                              { result: e.target.value }
+                                            )
+                                          }
+                                          placeholder="Ex: Cargas usadas, rondas/tempo, sensações..."
+                                          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 text-xs text-zinc-100 outline-none focus:border-emerald-500"
+                                        />
+                                      </div>
+
+                                      <div>
+                                        <div className="mb-1 flex items-center justify-between text-[11px]">
+                                          <span className="text-zinc-400">
+                                            Esforço neste bloco (RPE)
+                                          </span>
+                                          <span className="font-bold text-emerald-400">
+                                            {entry.rpe} / 10
+                                          </span>
+                                        </div>
+                                        <input
+                                          type="range"
+                                          min={1}
+                                          max={10}
+                                          value={entry.rpe}
+                                          onChange={(e) =>
+                                            updateBlockLog(
+                                              workout.id,
+                                              block.id,
+                                              { rpe: Number(e.target.value) }
+                                            )
+                                          }
+                                          className="w-full accent-emerald-500"
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {/* Guardar progresso deste treino */}
+                            <div className="space-y-2">
+                              {savedWorkoutId === workout.id && (
+                                <p className="rounded-xl bg-emerald-500/10 px-3.5 py-2 text-center text-xs font-medium text-emerald-400">
+                                  Progresso guardado com sucesso.
+                                </p>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleSaveLog(workout.id)}
+                                disabled={savingWorkoutId === workout.id}
+                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                              >
+                                <Save className="h-4 w-4" />
+                                {savingWorkoutId === workout.id
+                                  ? 'A guardar...'
+                                  : `Guardar Registo — ${track.name}`}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
