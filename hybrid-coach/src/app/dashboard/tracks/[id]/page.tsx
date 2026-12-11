@@ -8,6 +8,7 @@ import TrackAthletes, {
   type TrackMember,
 } from '@/components/coach/TrackAthletes';
 import type { CoachWorkoutLog } from '@/components/coach/TrackResults';
+import type { CoachTemplate } from '@/components/coach/TemplatesModal';
 import type { ParsedBlock } from '@/lib/parser/wodParser';
 import { ArrowLeft } from 'lucide-react';
 
@@ -41,6 +42,12 @@ export default async function TrackDetailPage({
     .select('*')
     .eq('track_id', track.id)
     .order('scheduled_date', { ascending: true });
+
+  const { data: coachTemplates } = await supabase
+    .from('coach_templates')
+    .select('id, coach_id, name, category, content')
+    .eq('coach_id', user.id)
+    .order('created_at', { ascending: false });
 
   const { data: rawMembers } = await supabase
     .from('track_memberships')
@@ -125,8 +132,10 @@ export default async function TrackDetailPage({
         <TrackAthletes trackId={track.id} initialMembers={initialMembers} />
         <TrackCalendar
           trackId={track.id}
+          coachId={user.id}
           initialWorkouts={(workouts as WorkoutRecord[]) ?? []}
           initialLogs={initialLogs}
+          initialTemplates={(coachTemplates as CoachTemplate[]) ?? []}
         />
       </div>
     </main>

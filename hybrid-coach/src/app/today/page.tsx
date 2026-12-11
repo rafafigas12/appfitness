@@ -21,7 +21,7 @@ export default async function AthleteToday() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('full_name, role')
+    .select('full_name, role, injury_tags')
     .eq('id', user.id)
     .single();
 
@@ -126,6 +126,7 @@ export default async function AthleteToday() {
           initialBenchmarks={initialBenchmarks}
           initialLogs={initialLogs}
           initialCheckins={initialCheckins}
+          initialTags={(profile?.injury_tags as string[]) ?? []}
         />
       </div>
     </main>

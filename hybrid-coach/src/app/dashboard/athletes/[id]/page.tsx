@@ -8,6 +8,7 @@ import {
 import { calcReadinessPct } from '@/lib/analytics/fatigueRadar';
 import type { ParsedBlock } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
+import AthleteTagsEditor from '@/components/coach/AthleteTagsEditor';
 import {
   Activity,
   ArrowLeft,
@@ -54,7 +55,7 @@ export default async function AthleteXRayPage({
   const [profileRes, benchmarksRes, checkinsRes, logsRes] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, full_name, email')
+      .select('id, full_name, email, injury_tags')
       .eq('id', athleteId)
       .single(),
     supabase
@@ -218,6 +219,11 @@ export default async function AthleteXRayPage({
             </p>
           </div>
         </section>
+
+        <AthleteTagsEditor
+          athleteId={athlete.id}
+          initialTags={(athlete.injury_tags as string[]) ?? []}
+        />
 
         {/* Gráficos de Evolução: RPE e Prontidão */}
         <section className="grid gap-6 lg:grid-cols-2">

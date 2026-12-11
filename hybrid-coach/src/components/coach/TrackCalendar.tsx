@@ -9,14 +9,19 @@ import {
 } from '@/lib/parser/wodParser';
 import TrackResults, { type CoachWorkoutLog } from './TrackResults';
 import {
+  BookMarked,
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Plus,
   Save,
   Trash2,
   Sparkles,
 } from 'lucide-react';
+import TemplatesModal, { type CoachTemplate } from './TemplatesModal';
+import DuplicateModal from './DuplicateModal';
+import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 
 export interface WorkoutRecord {
   id: string;
@@ -66,14 +71,21 @@ const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 export default function TrackCalendar({
   trackId,
+  coachId,
   initialWorkouts,
   initialLogs,
+  initialTemplates,
 }: {
   trackId: string;
+  coachId: string;
   initialWorkouts: WorkoutRecord[];
   initialLogs: CoachWorkoutLog[];
+  initialTemplates: CoachTemplate[];
 }) {
   const [workouts, setWorkouts] = useState<WorkoutRecord[]>(initialWorkouts);
+  const [templates, setTemplates] = useState<CoachTemplate[]>(initialTemplates);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showDuplicate, setShowDuplicate] = useState(false);
   const [weekStart, setWeekStart] = useState<Date>(() => getMonday(new Date()));
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     formatDateISO(new Date())
@@ -225,6 +237,14 @@ export default function TrackCalendar({
           <div className="flex items-center gap-1">
             <button
               type="button"
+              onClick={() => setShowDuplicate(true)}
+              className="mr-1 flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              Duplicar
+            </button>
+            <button
+              type="button"
               onClick={() => shiftWeek(-7)}
               className="rounded-lg border border-zinc-800 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
             >
@@ -290,16 +310,26 @@ export default function TrackCalendar({
             <h2 className="text-sm font-semibold text-zinc-100">
               Editor Rápido — {selectedDate}
             </h2>
-            {selectedWorkout && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleDelete}
-                className="flex items-center gap-1 text-xs text-zinc-500 hover:text-red-400"
+                onClick={() => setShowTemplates(true)}
+                className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                Apagar
+                <BookMarked className="h-3.5 w-3.5 text-emerald-400" />
+                Templates ({templates.length})
               </button>
-            )}
+              {selectedWorkout && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  className="flex items-center gap-1 text-xs text-zinc-500 hover:text-red-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Apagar
+                </button>
+              )}
+            </div>
           </div>
 
           <div>
@@ -327,6 +357,30 @@ export default function TrackCalendar({
               placeholder={`A. Back Squat\n5x5 @80%\nDescanso 2'\n\nB. AMRAP 12'\n12 Cal SkiErg @1:50/500m\n10 Box Jump Overs\n8 DB Snatch 22.5/15kg\n\nC. Corrida Z2\n20' @5k+45s`}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-200 outline-none focus:border-emerald-500"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-[11px] text-zinc-500">
+              Inserir regra de adaptação automática no final do bloco atual:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {ADAPTATION_TAGS.map((tag) => (
+                <button
+                  key={tag.key}
+                  type="button"
+                  onClick={() =>
+                    setRawText((prev) =>
+                      prev.trim()
+                        ? `${prev.trimEnd()}\n[${tag.key}]: `
+                        : `[${tag.key}]: `
+                    )
+                  }
+                  className="rounded-lg border border-violet-500/25 bg-violet-500/10 px-2 py-1 text-[10px] font-medium text-violet-300 transition hover:bg-violet-500/20"
+                >
+                  + {tag.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div>
@@ -404,8 +458,24 @@ export default function TrackCalendar({
                     </div>
 
                     <pre className="mt-2.5 whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-300">
-                      {block.rawText}
+                      {block.displayText ?? block.rawText}
                     </pre>
+
+                    {block.substitutions && block.substitutions.length > 0 && (
+                      <div className="mt-2.5 space-y-1.5 border-t border-zinc-800/80 pt-2.5">
+                        {block.substitutions.map((sub, i) => (
+                          <div
+                            key={`${sub.tag}-${i}`}
+                            className="rounded-lg border border-violet-500/25 bg-violet-500/10 px-2.5 py-1.5 text-[11px] text-violet-200"
+                          >
+                            <span className="font-semibold text-violet-300">
+                              Se {getTagLabel(sub.tag)}:{' '}
+                            </span>
+                            {sub.replacement}
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     {(block.detectedPercentages.length > 0 ||
                       block.detectedMetrics.length > 0) && (
@@ -437,6 +507,35 @@ export default function TrackCalendar({
       </div>
 
       <TrackResults initialLogs={initialLogs} selectedDate={selectedDate} />
+
+      {showTemplates && (
+        <TemplatesModal
+          coachId={coachId}
+          templates={templates}
+          currentEditorText={rawText}
+          onInsert={(content) =>
+            setRawText((prev) =>
+              prev.trim() ? `${prev.trim()}\n\n${content}` : content
+            )
+          }
+          onTemplatesChange={setTemplates}
+          onClose={() => setShowTemplates(false)}
+        />
+      )}
+
+      {showDuplicate && (
+        <DuplicateModal
+          trackId={trackId}
+          weekStartIso={formatDateISO(weekStart)}
+          selectedDate={selectedDate}
+          workouts={workouts}
+          onDuplicated={(updatedList, msg) => {
+            setWorkouts(updatedList);
+            setFeedback(msg);
+          }}
+          onClose={() => setShowDuplicate(false)}
+        />
+      )}
     </div>
   );
 }

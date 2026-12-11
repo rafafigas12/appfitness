@@ -24,6 +24,7 @@ import {
   History,
   MessageSquare,
   Save,
+  ShieldAlert,
   SlidersHorizontal,
   Sun,
   Timer,
@@ -37,6 +38,7 @@ import BlockTimerModal from './BlockTimerModal';
 import PlateLoaderModal from './PlateLoaderModal';
 import ReadinessCard, { type ReadinessCheckin } from './ReadinessCard';
 import BlockHistoryModal from './BlockHistoryModal';
+import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 
 export interface AthleteTrack {
   id: string;
@@ -136,6 +138,7 @@ export default function AthleteDayView({
   initialBenchmarks,
   initialLogs,
   initialCheckins,
+  initialTags,
 }: {
   athleteId: string;
   tracks: AthleteTrack[];
@@ -143,10 +146,31 @@ export default function AthleteDayView({
   initialBenchmarks: Record<string, number>;
   initialLogs: Record<string, WorkoutLogRecord>;
   initialCheckins: Record<string, ReadinessCheckin>;
+  initialTags: string[];
 }) {
   const [checkins, setCheckins] =
     useState<Record<string, ReadinessCheckin>>(initialCheckins);
   const [historyQuery, setHistoryQuery] = useState<string | null>(null);
+  const [activeTags, setActiveTags] = useState<string[]>(initialTags);
+  const [showTagsPanel, setShowTagsPanel] = useState(false);
+  const [savingTags, setSavingTags] = useState(false);
+
+  async function toggleAthleteTag(key: string) {
+    const next = activeTags.includes(key)
+      ? activeTags.filter((t) => t !== key)
+      : [...activeTags, key];
+    setActiveTags(next);
+    setSavingTags(true);
+    try {
+      const supabase = createClient();
+      await supabase
+        .from('profiles')
+        .update({ injury_tags: next })
+        .eq('id', athleteId);
+    } finally {
+      setSavingTags(false);
+    }
+  }
   const [weekStart, setWeekStart] = useState<Date>(() => getMonday(new Date()));
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     formatDateISO(new Date())
@@ -403,6 +427,19 @@ export default function AthleteDayView({
             <Disc className="h-3.5 w-3.5 text-amber-400" />
             Anilhas
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTagsPanel(!showTagsPanel)}
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+              activeTags.length > 0
+                ? 'border-violet-500/50 bg-violet-500/10 text-violet-300'
+                : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-violet-500/40'
+            }`}
+          >
+            <ShieldAlert className="h-3.5 w-3.5 text-violet-400" />
+            Adaptações{activeTags.length > 0 ? ` (${activeTags.length})` : ''}
+          </button>
         </div>
 
         <div className="flex items-center gap-1">
@@ -529,6 +566,50 @@ export default function AthleteDayView({
             {savingBm ? 'A guardar...' : 'Guardar Benchmarks'}
           </button>
         </form>
+      )}
+
+      {showTagsPanel && (
+        <div className="space-y-3 rounded-2xl border border-violet-500/30 bg-zinc-900 p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Limitações & Material Disponível
+              </h2>
+              <p className="text-[11px] text-zinc-400">
+                Ativa o que se aplica hoje para receberes adaptações automáticas
+                nos blocos.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTagsPanel(false)}
+              className="text-zinc-500 hover:text-zinc-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {ADAPTATION_TAGS.map((tag) => {
+              const isOn = activeTags.includes(tag.key);
+              return (
+                <button
+                  key={tag.key}
+                  type="button"
+                  disabled={savingTags}
+                  onClick={() => toggleAthleteTag(tag.key)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                    isOn
+                      ? 'border-violet-500 bg-violet-500/20 text-violet-200'
+                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
+                  }`}
+                >
+                  {tag.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* Barra Semanal Mobile-First */}
@@ -784,8 +865,38 @@ export default function AthleteDayView({
 
                                     {/* Prescrição */}
                                     <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
-                                      {block.rawText}
+                                      {block.displayText ?? block.rawText}
                                     </pre>
+
+                                    {/* Adaptação Automática (quando o atleta tem a etiqueta ativa) */}
+                                    {(() => {
+                                      const matchedSubs = (
+                                        block.substitutions ?? []
+                                      ).filter((s) =>
+                                        activeTags.includes(s.tag)
+                                      );
+                                      if (matchedSubs.length === 0) return null;
+
+                                      return (
+                                        <div className="mt-3 space-y-2 rounded-xl border border-violet-500/40 bg-violet-500/10 p-3.5">
+                                          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300">
+                                            <ShieldAlert className="h-3.5 w-3.5" />
+                                            Adaptação Automática Ativa
+                                          </div>
+                                          {matchedSubs.map((sub, idx) => (
+                                            <p
+                                              key={`${sub.tag}-${idx}`}
+                                              className="text-xs leading-relaxed text-violet-100"
+                                            >
+                                              <span className="font-semibold text-violet-300">
+                                                {getTagLabel(sub.tag)}:{' '}
+                                              </span>
+                                              {sub.replacement}
+                                            </p>
+                                          ))}
+                                        </div>
+                                      );
+                                    })()}
 
                                     {/* Botões de Timer Inteligente */}
                                     {(() => {
