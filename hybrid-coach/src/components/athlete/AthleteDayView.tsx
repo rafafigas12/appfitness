@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { BlockType, ParsedBlock } from '@/lib/parser/wodParser';
 import {
+  BENCHMARK_CATEGORIES,
   BENCHMARK_LIST,
   calculateRunPace,
   calculateTargetLoad,
@@ -143,6 +144,7 @@ export default function AthleteDayView({
   const [benchmarks, setBenchmarks] =
     useState<Record<string, number>>(initialBenchmarks);
   const [showBenchmarks, setShowBenchmarks] = useState(false);
+  const [bmTab, setBmTab] = useState<'lifts' | 'gymnastics' | 'cardio' | 'wods'>('lifts');
   const [bmInputs, setBmInputs] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const def of BENCHMARK_LIST) {
@@ -375,26 +377,72 @@ export default function AthleteDayView({
             </button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            {BENCHMARK_LIST.map((def) => (
-              <div key={def.key}>
-                <label className="mb-1 block text-[11px] text-zinc-400">
-                  {def.label}
-                </label>
-                <input
-                  type="text"
-                  value={bmInputs[def.key] ?? ''}
-                  onChange={(e) =>
-                    setBmInputs((prev) => ({
-                      ...prev,
-                      [def.key]: e.target.value,
-                    }))
-                  }
-                  placeholder={def.placeholder}
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500"
-                />
-              </div>
+          {/* Separadores por grupo */}
+          <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-zinc-950 p-1">
+            {(
+              [
+                { id: 'lifts', label: 'Força' },
+                { id: 'gymnastics', label: 'Ginástica' },
+                { id: 'cardio', label: 'Cardio' },
+                { id: 'wods', label: 'WODs' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setBmTab(tab.id)}
+                className={`rounded-lg py-1.5 text-xs font-medium transition ${
+                  bmTab === tab.id
+                    ? 'bg-emerald-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {tab.label}
+              </button>
             ))}
+          </div>
+
+          <div className="max-h-96 space-y-5 overflow-y-auto pr-1">
+            {BENCHMARK_CATEGORIES.filter((cat) => cat.group === bmTab).map(
+              (cat) => {
+                const items = BENCHMARK_LIST.filter(
+                  (b) => b.category === cat.id
+                );
+                return (
+                  <div key={cat.id} className="space-y-2.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                      {cat.label}
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {items.map((def) => (
+                        <div key={def.key}>
+                          <label className="mb-1 block text-[11px] font-medium text-zinc-300">
+                            {def.label}
+                          </label>
+                          {def.description && (
+                            <p className="mb-1 text-[10px] text-zinc-500">
+                              {def.description}
+                            </p>
+                          )}
+                          <input
+                            type="text"
+                            value={bmInputs[def.key] ?? ''}
+                            onChange={(e) =>
+                              setBmInputs((prev) => ({
+                                ...prev,
+                                [def.key]: e.target.value,
+                              }))
+                            }
+                            placeholder={def.placeholder}
+                            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+            )}
           </div>
 
           <button
