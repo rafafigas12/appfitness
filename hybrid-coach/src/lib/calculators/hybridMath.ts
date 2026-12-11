@@ -761,3 +761,212 @@ export function detectStrengthBenchmark(
   }
   return null;
 }
+
+export interface PlateInfo {
+  weight: number;
+  colorClass: string;
+  heightClass: string;
+  textClass: string;
+}
+
+const AVAILABLE_PLATES: PlateInfo[] = [
+  { weight: 25, colorClass: 'bg-red-600 border-red-400', heightClass: 'h-24', textClass: 'text-white' },
+  { weight: 20, colorClass: 'bg-blue-600 border-blue-400', heightClass: 'h-24', textClass: 'text-white' },
+  { weight: 15, colorClass: 'bg-yellow-400 border-yellow-200', heightClass: 'h-22', textClass: 'text-zinc-950' },
+  { weight: 10, colorClass: 'bg-emerald-600 border-emerald-400', heightClass: 'h-20', textClass: 'text-white' },
+  { weight: 5, colorClass: 'bg-zinc-100 border-white', heightClass: 'h-16', textClass: 'text-zinc-950' },
+  { weight: 2.5, colorClass: 'bg-red-900 border-red-500', heightClass: 'h-12', textClass: 'text-white' },
+  { weight: 1.25, colorClass: 'bg-zinc-500 border-zinc-300', heightClass: 'h-10', textClass: 'text-white' },
+];
+
+export interface PlateLoadResult {
+  barWeight: number;
+  targetWeight: number;
+  achievedWeight: number;
+  platesPerSide: PlateInfo[];
+  countsPerSide: { weight: number; count: number; colorClass: string }[];
+}
+
+/** Calcula as anilhas por lado para uma carga alvo e peso de barra (20kg ou 15kg) */
+export function calculatePlatesPerSide(
+  targetWeight: number,
+  barWeight: 20 | 15 = 20
+): PlateLoadResult {
+  const safeTarget = Math.max(barWeight, targetWeight);
+  let remainingPerSide = (safeTarget - barWeight) / 2;
+  const platesPerSide: PlateInfo[] = [];
+  const countsMap = new Map<number, { count: number; colorClass: string }>();
+
+  for (const plate of AVAILABLE_PLATES) {
+    while (remainingPerSide >= plate.weight - 0.001) {
+      platesPerSide.push(plate);
+      remainingPerSide = Number((remainingPerSide - plate.weight).toFixed(2));
+      const existing = countsMap.get(plate.weight);
+      countsMap.set(plate.weight, {
+        count: (existing?.count ?? 0) + 1,
+        colorClass: plate.colorClass,
+      });
+    }
+  }
+
+  const loadedPerSide = platesPerSide.reduce((sum, p) => sum + p.weight, 0);
+  const achievedWeight = barWeight + loadedPerSide * 2;
+
+  return {
+    barWeight,
+    targetWeight: safeTarget,
+    achievedWeight,
+    platesPerSide,
+    countsPerSide: Array.from(countsMap.entries()).map(([weight, info]) => ({
+      weight,
+      count: info.count,
+      colorClass: info.colorClass,
+    })),
+  };
+}
+
+/** Calcula split alvo /500m para Row ou SkiErg com base no teste de 1000m */
+export function calculateErgSplit(
+  test1kSeconds: number,
+  offsetSecPer500m = 0
+): string {
+  const base500m = test1kSeconds / 2;
+  return `${formatSecondsToTime(base500m + offsetSecPer500m)}/500m`;
+}
+
+export interface PacingHint {
+  id: string;
+  modality: 'run' | 'row' | 'ski';
+  label: string;
+  target: string;
+}
+
+/** Gera sugestões automáticas de ritmo (Corrida, Hyrox, Row e SkiErg) para um bloco */
+export function getBlockPacingHints(
+  rawText: string,
+  benchmarks: Record<string, number>
+): PacingHint[] {
+  const hints: PacingHint[] = [];
+  const lower = rawText.toLowerCase();
+
+  // 1. CORRIDA (baseada no benchmark run_5k_sec)
+  const run5k = benchmarks['run_5k_sec'];
+  const mentionsRun = /\b(run|corrida|km|mile|hyrox|roxzone)\b/i.test(lower);
+
+  if (mentionsRun && run5k) {
+    // Prescrição explícita tipo "@5k+15s" ou "@5k-5s"
+    const explicitOffset = rawText.match(/5k\s*([+-])\s*(\d{1,3})\s*s/i);
+    if (explicitOffset) {
+      const sign = explicitOffset[1] === '-' ? -1 : 1;
+      const offset = sign * Number(explicitOffset[2]);
+      hints.push({
+        id: 'run-explicit',
+        modality: 'run',
+        label: `Corrida (${explicitOffset[0]})`,
+        target: calculateRunPace(run5k, offset),
+      });
+    }
+
+    // Zona 2 / Aeróbico
+    if (/\b(z2|zone 2|zona 2|easy|aer[oó]bic)\b/i.test(lower)) {
+      hints.push({
+        id: 'run-z2',
+        modality: 'run',
+        label: 'Corrida Z2 (base 5k)',
+        target: `${calculateRunPace(run5k, 45)} – ${calculateRunPace(run5k, 65)}`,
+      });
+    }
+
+    // Limiar / Tempo / Z3-Z4
+    if (/\b(tempo|threshold|limiar|z3|z4|zone 3|zone 4)\b/i.test(lower)) {
+      hints.push({
+        id: 'run-threshold',
+        modality: 'run',
+        label: 'Limiar / Tempo',
+        target: `${calculateRunPace(run5k, 12)} – ${calculateRunPace(run5k, 22)}`,
+      });
+    }
+
+    // Ritmo Hyrox / Compromised Running
+    if (/\b(hyrox|roxzone|sled|compromised|wall ball|lunges)\b/i.test(lower)) {
+      hints.push({
+        id: 'run-hyrox',
+        modality: 'run',
+        label: 'Ritmo Prova Hyrox',
+        target: `${calculateRunPace(run5k, 15)} – ${calculateRunPace(run5k, 30)}`,
+      });
+    }
+
+    // Fallback: menciona corrida mas sem zona específica
+    if (hints.length === 0) {
+      hints.push({
+        id: 'run-ref',
+        modality: 'run',
+        label: 'Ref. Corrida (5k)',
+        target: `5k: ${calculateRunPace(run5k, 0)} • Z2: ${calculateRunPace(run5k, 55)}`,
+      });
+    }
+  }
+
+  // 2. ROW / REMO (baseado no row_1k_sec)
+  const row1k = benchmarks['row_1k_sec'];
+  if (/\b(row|remo|c2)\b/i.test(lower) && row1k) {
+    const isEasy = /\b(z2|zone 2|easy|steady)\b/i.test(lower);
+    const isHyrox = /\b(hyrox|threshold|tempo|amrap|emom)\b/i.test(lower);
+
+    if (isEasy) {
+      hints.push({
+        id: 'row-z2',
+        modality: 'row',
+        label: 'Row Z2 / Steady',
+        target: `${calculateErgSplit(row1k, 10)} – ${calculateErgSplit(row1k, 16)}`,
+      });
+    } else if (isHyrox) {
+      hints.push({
+        id: 'row-metcon',
+        modality: 'row',
+        label: 'Row Metcon / Hyrox',
+        target: `${calculateErgSplit(row1k, 5)} – ${calculateErgSplit(row1k, 10)}`,
+      });
+    } else {
+      hints.push({
+        id: 'row-ref',
+        modality: 'row',
+        label: 'Ref. Row (1k)',
+        target: `Forte: ${calculateErgSplit(row1k, 2)} • Steady: ${calculateErgSplit(row1k, 10)}`,
+      });
+    }
+  }
+
+  // 3. SKIERG (baseado no ski_1k_sec)
+  const ski1k = benchmarks['ski_1k_sec'];
+  if (/\b(ski|skierg)\b/i.test(lower) && ski1k) {
+    const isEasy = /\b(z2|zone 2|easy|steady)\b/i.test(lower);
+    const isHyrox = /\b(hyrox|threshold|tempo|amrap|emom)\b/i.test(lower);
+
+    if (isEasy) {
+      hints.push({
+        id: 'ski-z2',
+        modality: 'ski',
+        label: 'SkiErg Z2 / Steady',
+        target: `${calculateErgSplit(ski1k, 10)} – ${calculateErgSplit(ski1k, 16)}`,
+      });
+    } else if (isHyrox) {
+      hints.push({
+        id: 'ski-metcon',
+        modality: 'ski',
+        label: 'SkiErg Metcon / Hyrox',
+        target: `${calculateErgSplit(ski1k, 5)} – ${calculateErgSplit(ski1k, 10)}`,
+      });
+    } else {
+      hints.push({
+        id: 'ski-ref',
+        modality: 'ski',
+        label: 'Ref. SkiErg (1k)',
+        target: `Forte: ${calculateErgSplit(ski1k, 2)} • Steady: ${calculateErgSplit(ski1k, 10)}`,
+      });
+    }
+  }
+
+  return hints;
+}

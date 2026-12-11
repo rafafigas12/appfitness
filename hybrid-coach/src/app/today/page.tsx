@@ -7,6 +7,7 @@ import AthleteDayView, {
   type WorkoutLogRecord,
 } from '@/components/athlete/AthleteDayView';
 import type { ParsedBlock } from '@/lib/parser/wodParser';
+import type { ReadinessCheckin } from '@/components/athlete/ReadinessCard';
 
 export const instant = false;
 
@@ -92,6 +93,17 @@ export default async function AthleteToday() {
     };
   }
 
+  // 5. Check-ins de prontidão do atleta
+  const { data: rawCheckins } = await supabase
+    .from('daily_checkins')
+    .select('id, checkin_date, sleep, energy, soreness, notes')
+    .eq('athlete_id', user.id);
+
+  const initialCheckins: Record<string, ReadinessCheckin> = {};
+  for (const c of rawCheckins ?? []) {
+    initialCheckins[c.checkin_date] = c as ReadinessCheckin;
+  }
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
       <header className="border-b border-zinc-800 bg-zinc-900/50">
@@ -113,6 +125,7 @@ export default async function AthleteToday() {
           workouts={workouts}
           initialBenchmarks={initialBenchmarks}
           initialLogs={initialLogs}
+          initialCheckins={initialCheckins}
         />
       </div>
     </main>

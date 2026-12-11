@@ -1,15 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { BlockType, ParsedBlock } from '@/lib/parser/wodParser';
 import {
   BENCHMARK_CATEGORIES,
   BENCHMARK_LIST,
-  calculateRunPace,
   calculateTargetLoad,
   detectStrengthBenchmark,
   formatSecondsToTime,
+  getBlockPacingHints,
   parseTimeToSeconds,
 } from '@/lib/calculators/hybridMath';
 import {
@@ -19,12 +19,24 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Disc,
   Dumbbell,
+  History,
   MessageSquare,
   Save,
   SlidersHorizontal,
+  Sun,
+  Timer,
   X,
 } from 'lucide-react';
+import {
+  extractTimerPresets,
+  type TimerPreset,
+} from '@/lib/timer/timerParser';
+import BlockTimerModal from './BlockTimerModal';
+import PlateLoaderModal from './PlateLoaderModal';
+import ReadinessCard, { type ReadinessCheckin } from './ReadinessCard';
+import BlockHistoryModal from './BlockHistoryModal';
 
 export interface AthleteTrack {
   id: string;
@@ -123,13 +135,18 @@ export default function AthleteDayView({
   workouts,
   initialBenchmarks,
   initialLogs,
+  initialCheckins,
 }: {
   athleteId: string;
   tracks: AthleteTrack[];
   workouts: AthleteWorkout[];
   initialBenchmarks: Record<string, number>;
   initialLogs: Record<string, WorkoutLogRecord>;
+  initialCheckins: Record<string, ReadinessCheckin>;
 }) {
+  const [checkins, setCheckins] =
+    useState<Record<string, ReadinessCheckin>>(initialCheckins);
+  const [historyQuery, setHistoryQuery] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<Date>(() => getMonday(new Date()));
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     formatDateISO(new Date())
@@ -316,18 +333,77 @@ export default function AthleteDayView({
     }
   }
 
+  // Timer ativo e modo ecrã sempre ligado
+  const [activeTimer, setActiveTimer] = useState<{
+    preset: TimerPreset;
+    title: string;
+  } | null>(null);
+  const [plateModal, setPlateModal] = useState<{
+    weight: number;
+    label?: string;
+  } | null>(null);
+  const [wakeLockOn, setWakeLockOn] = useState(false);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+
+  async function toggleWakeLock() {
+    if (wakeLockOn) {
+      await wakeLockRef.current?.release().catch(() => {});
+      wakeLockRef.current = null;
+      setWakeLockOn(false);
+      return;
+    }
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLockRef.current = await navigator.wakeLock.request('screen');
+        setWakeLockOn(true);
+      }
+    } catch {
+      setWakeLockOn(false);
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      wakeLockRef.current?.release().catch(() => {});
+    };
+  }, []);
+
   return (
     <div className="space-y-5 pb-12">
-      {/* Barra superior: Benchmarks + Navegação Semanal */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setShowBenchmarks(!showBenchmarks)}
-          className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
-          Os Meus Benchmarks (1RM & Ritmos)
-        </button>
+      {/* Barra superior: Benchmarks + Ecrã Ligado + Navegação Semanal */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowBenchmarks(!showBenchmarks)}
+            className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+            Benchmarks
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleWakeLock}
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+              wakeLockOn
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
+                : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Sun className="h-3.5 w-3.5" />
+            {wakeLockOn ? 'Ecrã Ligado' : 'Manter Ecrã'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPlateModal({ weight: 60, label: 'Calculadora Rápida' })}
+            className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-amber-500/50 hover:text-amber-300"
+          >
+            <Disc className="h-3.5 w-3.5 text-amber-400" />
+            Anilhas
+          </button>
+        </div>
 
         <div className="flex items-center gap-1">
           <button
@@ -488,6 +564,19 @@ export default function AthleteDayView({
         })}
       </div>
 
+      {/* Check-in de Prontidão do dia selecionado */}
+      <ReadinessCard
+        athleteId={athleteId}
+        selectedDate={selectedDate}
+        existingCheckin={checkins[selectedDate]}
+        onSaved={(saved) =>
+          setCheckins((prev) => ({
+            ...prev,
+            [saved.checkin_date]: saved,
+          }))
+        }
+      />
+
       {/* Lista de Programações (Um bloco por cada track associado) */}
       {tracks.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-800 p-10 text-center">
@@ -628,9 +717,9 @@ export default function AthleteDayView({
                                   ? benchmarks[matchedLift.key]
                                   : undefined;
 
-                                const run5k = benchmarks['run_5k_sec'];
-                                const hasZ2 = /\b(z2|zone 2)\b/i.test(
-                                  block.rawText
+                                const pacingHints = getBlockPacingHints(
+                                  block.rawText,
+                                  benchmarks
                                 );
 
                                 const entry = workoutBlocksState[block.id] ?? {
@@ -698,6 +787,51 @@ export default function AthleteDayView({
                                       {block.rawText}
                                     </pre>
 
+                                    {/* Botões de Timer Inteligente */}
+                                    {(() => {
+                                      const presets = extractTimerPresets(block.rawText);
+                                      const finalPresets: TimerPreset[] =
+                                        presets.length > 0
+                                          ? presets
+                                          : [{ mode: 'fortime', label: 'Cronómetro', totalSeconds: 0 }];
+
+                                      return (
+                                        <div className="mt-3 flex flex-wrap gap-2">
+                                          {finalPresets.map((preset) => (
+                                            <button
+                                              key={preset.label}
+                                              type="button"
+                                              onClick={() =>
+                                                setActiveTimer({
+                                                  preset,
+                                                  title: `${block.label}. ${block.title}`,
+                                                })
+                                              }
+                                              className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                                            >
+                                              <Timer className="h-3.5 w-3.5" />
+                                              Iniciar {preset.label}
+                                            </button>
+                                          ))}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const suggested =
+                                                matchedLift?.keywords[0] ||
+                                                block.title
+                                                  .replace(/\b\d+['x×].*/i, '')
+                                                  .trim();
+                                              setHistoryQuery(suggested);
+                                            }}
+                                            className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+                                          >
+                                            <History className="h-3.5 w-3.5 text-zinc-400" />
+                                            Histórico
+                                          </button>
+                                        </div>
+                                      );
+                                    })()}
+
                                     {/* Cargas automáticas */}
                                     {block.detectedPercentages.length > 0 && (
                                       <div className="mt-3 rounded-xl border border-amber-500/20 bg-zinc-950 p-3">
@@ -707,21 +841,31 @@ export default function AthleteDayView({
                                               {matchedLift.label} ({athleteOneRm}{' '}
                                               kg):
                                             </span>
-                                            {block.detectedPercentages.map(
-                                              (pct) => (
-                                                <span
-                                                  key={pct}
-                                                  className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300"
-                                                >
-                                                  {pct}% →{' '}
-                                                  {calculateTargetLoad(
-                                                    athleteOneRm,
-                                                    pct
-                                                  )}{' '}
-                                                  kg
-                                                </span>
-                                              )
-                                            )}
+                                             {block.detectedPercentages.map(
+                                               (pct) => {
+                                                 const kg = calculateTargetLoad(
+                                                   athleteOneRm,
+                                                   pct
+                                                 );
+                                                 return (
+                                                   <button
+                                                     key={pct}
+                                                     type="button"
+                                                     onClick={() =>
+                                                       setPlateModal({
+                                                         weight: kg,
+                                                         label: `${matchedLift.label} — ${pct}%`,
+                                                       })
+                                                     }
+                                                     title="Ver anilhas na barra"
+                                                     className="flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300 transition hover:bg-amber-500/25"
+                                                   >
+                                                     <Disc className="h-3.5 w-3.5" />
+                                                     {pct}% → {kg} kg
+                                                   </button>
+                                                 );
+                                               }
+                                             )}
                                           </div>
                                         ) : (
                                           <p className="text-[11px] text-zinc-400">
@@ -741,14 +885,22 @@ export default function AthleteDayView({
                                       </div>
                                     )}
 
-                                    {/* Ritmo Z2 automático */}
-                                    {hasZ2 && run5k && (
-                                      <div className="mt-3 rounded-xl border border-sky-500/20 bg-zinc-950 p-3 text-xs text-sky-300">
-                                        Ritmo sugerido Z2 (base 5k):{' '}
-                                        <span className="font-bold">
-                                          {calculateRunPace(run5k, 45)} –{' '}
-                                          {calculateRunPace(run5k, 65)}
-                                        </span>
+                                    {/* Pacing automático (Corrida, Hyrox, Row, SkiErg) */}
+                                    {pacingHints.length > 0 && (
+                                      <div className="mt-3 flex flex-wrap gap-2 rounded-xl border border-sky-500/20 bg-zinc-950 p-3">
+                                        {pacingHints.map((hint) => (
+                                          <div
+                                            key={hint.id}
+                                            className="rounded-lg bg-sky-500/10 px-2.5 py-1 text-xs text-sky-300"
+                                          >
+                                            <span className="text-sky-400/80">
+                                              {hint.label}:{' '}
+                                            </span>
+                                            <span className="font-bold">
+                                              {hint.target}
+                                            </span>
+                                          </div>
+                                        ))}
                                       </div>
                                     )}
 
@@ -833,6 +985,31 @@ export default function AthleteDayView({
             );
           })}
         </div>
+      )}
+
+      {activeTimer && (
+        <BlockTimerModal
+          preset={activeTimer.preset}
+          blockTitle={activeTimer.title}
+          onClose={() => setActiveTimer(null)}
+        />
+      )}
+
+      {plateModal && (
+        <PlateLoaderModal
+          initialWeight={plateModal.weight}
+          label={plateModal.label}
+          onClose={() => setPlateModal(null)}
+        />
+      )}
+
+      {historyQuery !== null && (
+        <BlockHistoryModal
+          initialQuery={historyQuery}
+          workouts={workouts}
+          logs={logs}
+          onClose={() => setHistoryQuery(null)}
+        />
       )}
     </div>
   );

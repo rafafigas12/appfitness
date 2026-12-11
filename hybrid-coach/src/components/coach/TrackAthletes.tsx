@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { UserPlus, Trash2, Users } from 'lucide-react';
 
@@ -121,10 +122,15 @@ export default function TrackAthletes({
               key={m.id}
               className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs"
             >
-              <div>
-                <p className="font-medium text-zinc-100">{m.full_name}</p>
+              <Link
+                href={`/dashboard/athletes/${m.athlete_id}`}
+                className="group"
+              >
+                <p className="font-medium text-zinc-100 transition group-hover:text-emerald-400">
+                  {m.full_name}
+                </p>
                 <p className="text-[11px] text-zinc-500">{m.email}</p>
-              </div>
+              </Link>
               <button
                 onClick={() => handleRemove(m.id)}
                 title="Remover atleta"
