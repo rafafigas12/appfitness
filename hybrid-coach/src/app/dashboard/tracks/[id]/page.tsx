@@ -108,27 +108,27 @@ export default async function TrackDetailPage({
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="border-b border-zinc-800 bg-zinc-900/50">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
+    <main className="min-h-dvh bg-zinc-950 text-zinc-100 safe-bottom">
+      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <Link
               href="/dashboard"
-              className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 transition hover:border-zinc-700 hover:text-white"
+              className="shrink-0 rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 transition hover:border-zinc-700 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
                 Calendário de Programação
               </span>
-              <h1 className="text-lg font-bold">{track.name}</h1>
+              <h1 className="truncate text-lg font-bold">{track.name}</h1>
             </div>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
+      <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <TrackAthletes trackId={track.id} initialMembers={initialMembers} />
         <TrackCalendar
           trackId={track.id}

@@ -108,20 +108,22 @@ export default async function CoachDashboard() {
   const alerts = analyzeFatigueRadar(radarLogs, radarCheckins);
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="border-b border-zinc-800 bg-zinc-900/50">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <div>
+    <main className="min-h-dvh bg-zinc-950 text-zinc-100 safe-bottom">
+      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="min-w-0">
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
               HybridCoach
             </span>
-            <h1 className="text-lg font-bold">Olá, {displayName}</h1>
+            <h1 className="truncate text-lg font-bold">Olá, {displayName}</h1>
           </div>
-          <LogoutButton />
+          <div className="shrink-0">
+            <LogoutButton />
+          </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl space-y-8 px-6 py-8">
+      <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
         <FatigueRadar alerts={alerts} />
         <TracksManager
           initialTracks={(tracks as Track[]) ?? []}

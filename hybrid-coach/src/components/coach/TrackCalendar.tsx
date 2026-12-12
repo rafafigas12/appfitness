@@ -223,7 +223,7 @@ export default function TrackCalendar({
     <div className="space-y-6">
       {/* Barra Semanal */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-medium text-zinc-300">
             <Calendar className="h-4 w-4 text-emerald-400" />
             <span>
@@ -306,7 +306,7 @@ export default function TrackCalendar({
           onSubmit={handleSave}
           className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-5"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-zinc-100">
               Editor Rápido — {selectedDate}
             </h2>
@@ -457,7 +457,7 @@ export default function TrackCalendar({
                       </span>
                     </div>
 
-                    <pre className="mt-2.5 whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-300">
+                    <pre className="mt-2.5 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-zinc-300">
                       {block.displayText ?? block.rawText}
                     </pre>
 

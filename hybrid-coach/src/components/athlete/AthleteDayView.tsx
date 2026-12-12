@@ -393,60 +393,63 @@ export default function AthleteDayView({
   }, []);
 
   return (
-    <div className="space-y-5 pb-12">
-      {/* Barra superior: Benchmarks + Ecrã Ligado + Navegação Semanal */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-5 pb-[calc(3rem+env(safe-area-inset-bottom))]">
+      {/* Barra superior: Benchmarks + Ecrã Ligado + Anilhas + Adaptações + Navegação Semanal */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={() => setShowBenchmarks(!showBenchmarks)}
-            className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50 sm:py-2"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
-            Benchmarks
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <span className="truncate">Benchmarks</span>
           </button>
 
           <button
             type="button"
             onClick={toggleWakeLock}
-            className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition sm:py-2 ${
               wakeLockOn
                 ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
                 : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <Sun className="h-3.5 w-3.5" />
-            {wakeLockOn ? 'Ecrã Ligado' : 'Manter Ecrã'}
+            <Sun className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{wakeLockOn ? 'Ecrã Ligado' : 'Manter Ecrã'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setPlateModal({ weight: 60, label: 'Calculadora Rápida' })}
-            className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-amber-500/50 hover:text-amber-300"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-300 transition hover:border-amber-500/50 hover:text-amber-300 sm:py-2"
           >
-            <Disc className="h-3.5 w-3.5 text-amber-400" />
-            Anilhas
+            <Disc className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <span className="truncate">Anilhas</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowTagsPanel(!showTagsPanel)}
-            className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition sm:py-2 ${
               activeTags.length > 0
                 ? 'border-violet-500/50 bg-violet-500/10 text-violet-300'
                 : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-violet-500/40'
             }`}
           >
-            <ShieldAlert className="h-3.5 w-3.5 text-violet-400" />
-            Adaptações{activeTags.length > 0 ? ` (${activeTags.length})` : ''}
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+            <span className="truncate">
+              Adaptações{activeTags.length > 0 ? ` (${activeTags.length})` : ''}
+            </span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center justify-end gap-1.5">
           <button
             type="button"
             onClick={() => shiftWeek(-7)}
-            className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:text-white"
+            aria-label="Semana anterior"
+            className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white sm:rounded-lg sm:p-1.5"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -457,14 +460,15 @@ export default function AthleteDayView({
               setWeekStart(getMonday(today));
               handleSelectDay(formatDateISO(today));
             }}
-            className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300"
+            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 sm:rounded-lg sm:px-2.5 sm:py-1"
           >
             Hoje
           </button>
           <button
             type="button"
             onClick={() => shiftWeek(7)}
-            className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:text-white"
+            aria-label="Próxima semana"
+            className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white sm:rounded-lg sm:p-1.5"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -504,7 +508,7 @@ export default function AthleteDayView({
                 key={tab.id}
                 type="button"
                 onClick={() => setBmTab(tab.id)}
-                className={`rounded-lg py-1.5 text-xs font-medium transition ${
+                className={`truncate rounded-lg px-1 py-1.5 text-[11px] font-medium transition sm:text-xs ${
                   bmTab === tab.id
                     ? 'bg-emerald-500 text-zinc-950'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -864,7 +868,7 @@ export default function AthleteDayView({
                                     </div>
 
                                     {/* Prescrição */}
-                                    <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-zinc-200">
+                                    <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-zinc-200">
                                       {block.displayText ?? block.rawText}
                                     </pre>
 

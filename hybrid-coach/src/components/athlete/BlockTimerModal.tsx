@@ -228,17 +228,19 @@ export default function BlockTimerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl sm:p-6">
         {/* Topo */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
               {preset.label}
             </span>
-            <h3 className="text-base font-bold text-zinc-100">{blockTitle}</h3>
+            <h3 className="truncate text-base font-bold text-zinc-100">
+              {blockTitle}
+            </h3>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={toggleWakeLock}
@@ -275,9 +277,9 @@ export default function BlockTimerModal({
         </div>
 
         {/* Relógio gigante */}
-        <div className="my-8 text-center">
+        <div className="my-6 text-center sm:my-8">
           <p
-            className={`font-mono text-7xl font-black tracking-tight ${
+            className={`font-mono text-6xl font-black tracking-tight sm:text-7xl ${
               phase === 'prep'
                 ? 'text-amber-400'
                 : phase === 'done'

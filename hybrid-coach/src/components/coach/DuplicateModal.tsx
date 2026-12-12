@@ -154,7 +154,7 @@ export default function DuplicateModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
       <form
         onSubmit={handleExecute}
-        className="w-full max-w-md space-y-5 rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl"
+        className="max-h-[90dvh] w-full max-w-md space-y-5 overflow-y-auto rounded-3xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">

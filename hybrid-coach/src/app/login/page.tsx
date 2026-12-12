@@ -69,8 +69,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-950 p-4 text-zinc-100">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-8 shadow-xl">
+    <main className="flex min-h-dvh items-center justify-center bg-zinc-950 p-4 text-zinc-100 safe-top safe-bottom">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-xl sm:p-8">
         <div className="mb-6 text-center">
           <h1 className="text-2xl font-bold tracking-tight">HybridCoach</h1>
           <p className="mt-1 text-sm text-zinc-400">
