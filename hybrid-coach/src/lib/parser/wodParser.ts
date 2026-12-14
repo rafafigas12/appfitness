@@ -5,6 +5,14 @@ export interface BlockSubstitution {
   replacement: string;
 }
 
+export type StrengthMethod = 'percentage' | 'rpe' | 'spread';
+
+export interface StrengthPrescription {
+  method: StrengthMethod;
+  targetEffort: string; // Ex: "RPE 8", "RPE 7.5-8.5", "Spread 75-85%"
+  setsCount: number;    // Ex: 4
+}
+
 export interface ParsedBlock {
   id: string;
   label: string; // Ex: "A", "B", "WOD"
@@ -15,6 +23,7 @@ export interface ParsedBlock {
   substitutions?: BlockSubstitution[];
   detectedPercentages: number[]; // Ex: [80, 85]
   detectedMetrics: string[]; // Ex: ["AMRAP 12'", "Z2", "1:50/500m"]
+  strengthPrescription?: StrengthPrescription;
 }
 
 const SUB_LINE_REGEX = /^\[([a-z0-9_-]+)\]\s*(?::|->)\s*(.+)$/i;
@@ -49,7 +58,7 @@ function detectBlockType(text: string): BlockType {
   }
 
   if (
-    /@\s*\d{2,3}\s*%|1rm|\b\d+\s*x\s*\d+\b|\b(squat|deadlift|snatch|clean|jerk|press|bench)\b/i.test(
+    /@\s*\d{2,3}\s*%|1rm|\brpe\b|\bspread\b|\b\d+\s*x\s*\d+\b|\b(squat|deadlift|snatch|clean|jerk|press|bench)\b/i.test(
       lower
     )
   ) {
@@ -57,6 +66,51 @@ function detectBlockType(text: string): BlockType {
   }
 
   return 'accessory';
+}
+
+function detectStrengthPrescription(
+  text: string,
+  type: BlockType
+): StrengthPrescription | undefined {
+  if (type !== 'strength') return undefined;
+
+  // Deteta número de sets (ex: "4x5", "5 x 3", "4 sets")
+  const setsMatch =
+    text.match(/\b(\d{1,2})\s*[x×]\s*\d+/i) ||
+    text.match(/\b(\d{1,2})\s*(?:sets?|séries?)\b/i);
+  const setsCount = setsMatch
+    ? Math.max(1, Math.min(12, Number(setsMatch[1])))
+    : 3;
+
+  // Deteta Spread (ex: "Spread 75-85%", "Spread RPE 7-8", "Spread 2-3 RIR")
+  const spreadMatch = text.match(
+    /\bspread\s*[:@-]?\s*([a-z0-9.,%/-]+(?:\s*[a-z0-9.,%/-]+)?)/i
+  );
+  if (spreadMatch) {
+    return {
+      method: 'spread',
+      targetEffort: spreadMatch[1].trim(),
+      setsCount,
+    };
+  }
+
+  // Deteta RPE (ex: "@RPE 8", "RPE 7.5-8.5", "RPE 8")
+  const rpeMatch = text.match(
+    /@?\s*\bRPE\s*[:.]?\s*(\d{1,2}(?:[.,]\d)?(?:\s*-\s*\d{1,2}(?:[.,]\d)?)?)/i
+  );
+  if (rpeMatch) {
+    return {
+      method: 'rpe',
+      targetEffort: `RPE ${rpeMatch[1].trim()}`,
+      setsCount,
+    };
+  }
+
+  return {
+    method: 'percentage',
+    targetEffort: '',
+    setsCount,
+  };
 }
 
 export function parseWorkoutText(input: string): ParsedBlock[] {
@@ -109,16 +163,19 @@ export function parseWorkoutText(input: string): ParsedBlock[] {
       ) || [];
     const detectedMetrics = Array.from(new Set(metricMatches));
 
+    const blockType = detectBlockType(displayText);
+
     return {
       id: `block-${index + 1}`,
       label,
-      type: detectBlockType(displayText),
+      type: blockType,
       title,
       rawText: section,
       displayText,
       substitutions,
       detectedPercentages,
       detectedMetrics,
+      strengthPrescription: detectStrengthPrescription(displayText, blockType),
     };
   });
 }

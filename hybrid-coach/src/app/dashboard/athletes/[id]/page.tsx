@@ -409,7 +409,12 @@ export default async function AthleteXRayPage({
                     <div className="grid gap-2 sm:grid-cols-2">
                       {log.workoutBlocks.map((b) => {
                         const entry = log.results.blocks?.[b.id];
-                        if (!entry?.result?.trim()) return null;
+                        const hasSets = Boolean(
+                          entry?.sets?.some(
+                            (s) => s.reps.trim() || s.weight.trim()
+                          )
+                        );
+                        if (!entry?.result?.trim() && !hasSets) return null;
                         return (
                           <div
                             key={b.id}
@@ -419,11 +424,39 @@ export default async function AthleteXRayPage({
                               <span className="font-semibold text-zinc-200">
                                 {b.label}. {b.title}
                               </span>
-                              <span>RPE {entry.rpe}/10</span>
+                              <span>RPE {entry?.rpe}/10</span>
                             </div>
-                            <p className="mt-1 whitespace-pre-wrap text-zinc-300">
-                              {entry.result}
-                            </p>
+                            {hasSets && entry?.sets && (
+                              <div className="mt-1.5 space-y-0.5 rounded-md border border-amber-500/20 bg-zinc-950 p-2">
+                                {b.strengthPrescription?.targetEffort && (
+                                  <p className="mb-0.5 text-[10px] font-semibold uppercase text-amber-400">
+                                    {b.strengthPrescription.method} • Alvo:{' '}
+                                    {b.strengthPrescription.targetEffort}
+                                  </p>
+                                )}
+                                {entry.sets.map((s, idx) =>
+                                  s.reps.trim() || s.weight.trim() ? (
+                                    <div
+                                      key={idx}
+                                      className="flex items-center justify-between text-[11px] text-zinc-200"
+                                    >
+                                      <span className="text-zinc-400">
+                                        Set {idx + 1}
+                                      </span>
+                                      <span className="font-semibold">
+                                        {s.reps || '–'} reps ×{' '}
+                                        {s.weight ? `${s.weight} kg` : '–'}
+                                      </span>
+                                    </div>
+                                  ) : null
+                                )}
+                              </div>
+                            )}
+                            {entry?.result?.trim() && (
+                              <p className="mt-1 whitespace-pre-wrap text-zinc-300">
+                                {entry.result}
+                              </p>
+                            )}
                           </div>
                         );
                       })}

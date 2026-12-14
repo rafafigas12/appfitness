@@ -6,6 +6,8 @@ import {
   parseWorkoutText,
   type BlockType,
   type ParsedBlock,
+  type StrengthMethod,
+  type StrengthPrescription,
 } from '@/lib/parser/wodParser';
 import TrackResults, { type CoachWorkoutLog } from './TrackResults';
 import {
@@ -107,8 +109,42 @@ export default function TrackCalendar({
   );
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [strengthOverrides, setStrengthOverrides] = useState<
+    Record<string, StrengthPrescription>
+  >(() => {
+    const initial: Record<string, StrengthPrescription> = {};
+    for (const b of selectedWorkout?.blocks ?? []) {
+      if (b.type === 'strength' && b.strengthPrescription) {
+        initial[b.id] = b.strengthPrescription;
+      }
+    }
+    return initial;
+  });
 
-  const parsedBlocks = useMemo(() => parseWorkoutText(rawText), [rawText]);
+  const parsedBlocks = useMemo(() => {
+    return parseWorkoutText(rawText).map((block) => {
+      if (block.type !== 'strength') return block;
+      const override = strengthOverrides[block.id];
+      return override
+        ? { ...block, strengthPrescription: override }
+        : block;
+    });
+  }, [rawText, strengthOverrides]);
+
+  function updateStrengthConfig(
+    block: ParsedBlock,
+    patch: Partial<StrengthPrescription>
+  ) {
+    const current: StrengthPrescription = block.strengthPrescription ?? {
+      method: 'percentage',
+      targetEffort: '',
+      setsCount: 3,
+    };
+    setStrengthOverrides((prev) => ({
+      ...prev,
+      [block.id]: { ...current, ...patch },
+    }));
+  }
 
   const weekDays = useMemo(() => {
     return Array.from({ length: 7 }, (_, i) => {
@@ -137,6 +173,13 @@ export default function TrackCalendar({
       setRawText('');
       setCoachNotes('');
     }
+    const nextOverrides: Record<string, StrengthPrescription> = {};
+    for (const b of existing?.blocks ?? []) {
+      if (b.type === 'strength' && b.strengthPrescription) {
+        nextOverrides[b.id] = b.strengthPrescription;
+      }
+    }
+    setStrengthOverrides(nextOverrides);
   }
 
   function shiftWeek(days: number) {
@@ -460,6 +503,101 @@ export default function TrackCalendar({
                     <pre className="mt-2.5 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-zinc-300">
                       {block.displayText ?? block.rawText}
                     </pre>
+
+                    {/* Configuração de Base de Força (apenas para blocos de Força) */}
+                    {block.type === 'strength' && (
+                      <div className="mt-3 space-y-2.5 rounded-xl border border-amber-500/20 bg-zinc-950 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-amber-400">
+                            Base de Prescrição (Força)
+                          </span>
+                          <div className="flex gap-1">
+                            {(
+                              [
+                                { key: 'percentage', label: '% 1RM' },
+                                { key: 'rpe', label: 'RPE' },
+                                { key: 'spread', label: 'Spread' },
+                              ] as { key: StrengthMethod; label: string }[]
+                            ).map((opt) => {
+                              const activeMethod =
+                                block.strengthPrescription?.method ??
+                                'percentage';
+                              return (
+                                <button
+                                  key={opt.key}
+                                  type="button"
+                                  onClick={() =>
+                                    updateStrengthConfig(block, {
+                                      method: opt.key,
+                                    })
+                                  }
+                                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                                    activeMethod === opt.key
+                                      ? 'bg-amber-500 text-zinc-950'
+                                      : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {(block.strengthPrescription?.method === 'rpe' ||
+                          block.strengthPrescription?.method === 'spread') && (
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            <div className="sm:col-span-2">
+                              <label className="mb-1 block text-[10px] text-zinc-400">
+                                {block.strengthPrescription.method === 'rpe'
+                                  ? 'Esforço pretendido (ex: RPE 8 ou RPE 7.5-8.5)'
+                                  : 'Spread pretendido (ex: 75-85% ou RPE 7-8)'}
+                              </label>
+                              <input
+                                type="text"
+                                value={
+                                  block.strengthPrescription.targetEffort ?? ''
+                                }
+                                onChange={(e) =>
+                                  updateStrengthConfig(block, {
+                                    targetEffort: e.target.value,
+                                  })
+                                }
+                                placeholder={
+                                  block.strengthPrescription.method === 'rpe'
+                                    ? 'Ex: RPE 8'
+                                    : 'Ex: Spread 75-85% / 2 RIR'
+                                }
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-1 block text-[10px] text-zinc-400">
+                                N.º de Sets
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={12}
+                                value={
+                                  block.strengthPrescription.setsCount ?? 3
+                                }
+                                onChange={(e) =>
+                                  updateStrengthConfig(block, {
+                                    setsCount: Math.max(
+                                      1,
+                                      Math.min(12, Number(e.target.value) || 1)
+                                    ),
+                                  })
+                                }
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-amber-500"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {block.substitutions && block.substitutions.length > 0 && (
                       <div className="mt-2.5 space-y-1.5 border-t border-zinc-800/80 pt-2.5">

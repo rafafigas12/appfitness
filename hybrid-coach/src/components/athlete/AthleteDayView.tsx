@@ -27,11 +27,13 @@ import {
   Dumbbell,
   History,
   MessageSquare,
+  Plus,
   Save,
   ShieldAlert,
   SlidersHorizontal,
   Sun,
   Timer,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -59,10 +61,16 @@ export interface AthleteWorkout {
   blocks: ParsedBlock[];
 }
 
+export interface SetLogEntry {
+  reps: string;
+  weight: string;
+}
+
 export interface BlockLogEntry {
   done: boolean;
   result: string;
   rpe: number;
+  sets?: SetLogEntry[];
 }
 
 export interface WorkoutLogRecord {
@@ -124,10 +132,26 @@ function buildAllBlockLogs(
     const map: Record<string, BlockLogEntry> = {};
     for (const block of workout.blocks) {
       const saved = savedBlocks[block.id];
+      const usesSetLogger =
+        block.type === 'strength' &&
+        (block.strengthPrescription?.method === 'rpe' ||
+          block.strengthPrescription?.method === 'spread');
+      const expectedSets = block.strengthPrescription?.setsCount ?? 3;
+
+      const initialSets: SetLogEntry[] | undefined = usesSetLogger
+        ? saved?.sets && saved.sets.length > 0
+          ? saved.sets
+          : Array.from({ length: expectedSets }, () => ({
+              reps: '',
+              weight: '',
+            }))
+        : saved?.sets;
+
       map[block.id] = {
         done: saved?.done ?? false,
         result: saved?.result ?? '',
         rpe: saved?.rpe ?? 7,
+        sets: initialSets,
       };
     }
     result[workout.id] = map;
@@ -273,6 +297,42 @@ export default function AthleteDayView({
         },
       };
     });
+  }
+
+  function updateSetField(
+    workoutId: string,
+    blockId: string,
+    setIndex: number,
+    field: 'reps' | 'weight',
+    value: string
+  ) {
+    const currentEntry = blockLogsByWorkout[workoutId]?.[blockId];
+    const currentSets = [...(currentEntry?.sets ?? [])];
+    currentSets[setIndex] = {
+      reps: currentSets[setIndex]?.reps ?? '',
+      weight: currentSets[setIndex]?.weight ?? '',
+      [field]: value,
+    };
+    updateBlockLog(workoutId, blockId, { sets: currentSets });
+  }
+
+  function addSetRow(workoutId: string, blockId: string) {
+    const currentEntry = blockLogsByWorkout[workoutId]?.[blockId];
+    const currentSets = [...(currentEntry?.sets ?? [])];
+    currentSets.push({ reps: '', weight: '' });
+    updateBlockLog(workoutId, blockId, { sets: currentSets });
+  }
+
+  function removeSetRow(
+    workoutId: string,
+    blockId: string,
+    setIndex: number
+  ) {
+    const currentEntry = blockLogsByWorkout[workoutId]?.[blockId];
+    const currentSets = (currentEntry?.sets ?? []).filter(
+      (_, idx) => idx !== setIndex
+    );
+    updateBlockLog(workoutId, blockId, { sets: currentSets });
   }
 
   async function handleSaveBenchmarks(e: React.FormEvent) {
@@ -1030,6 +1090,118 @@ export default function AthleteDayView({
                                         ))}
                                       </div>
                                     )}
+
+                                    {/* Registo Set a Set (apenas em blocos de Força com RPE ou Spread) */}
+                                    {block.type === 'strength' &&
+                                      (block.strengthPrescription?.method ===
+                                        'rpe' ||
+                                        block.strengthPrescription?.method ===
+                                          'spread') && (
+                                        <div className="mt-4 space-y-3 rounded-xl border border-amber-500/30 bg-zinc-950 p-3.5">
+                                          <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                                              Base:{' '}
+                                              {block.strengthPrescription
+                                                .method === 'rpe'
+                                                ? 'RPE'
+                                                : 'Spread'}
+                                            </span>
+                                            {block.strengthPrescription
+                                              .targetEffort && (
+                                              <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300">
+                                                Alvo:{' '}
+                                                {
+                                                  block.strengthPrescription
+                                                    .targetEffort
+                                                }
+                                              </span>
+                                            )}
+                                          </div>
+
+                                          <div className="space-y-2">
+                                            <div className="grid grid-cols-[54px_1fr_1fr_28px] gap-2 px-1 text-[10px] font-semibold uppercase text-zinc-500">
+                                              <span>Set</span>
+                                              <span>Reps</span>
+                                              <span>Carga (kg)</span>
+                                              <span />
+                                            </div>
+
+                                            {(entry.sets ?? []).map(
+                                              (setItem, sIdx) => (
+                                                <div
+                                                  key={sIdx}
+                                                  className="grid grid-cols-[54px_1fr_1fr_28px] items-center gap-2"
+                                                >
+                                                  <span className="rounded-lg bg-zinc-900 py-2 text-center text-xs font-bold text-zinc-300">
+                                                    #{sIdx + 1}
+                                                  </span>
+                                                  <input
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    value={setItem.reps}
+                                                    onChange={(e) =>
+                                                      updateSetField(
+                                                        workout.id,
+                                                        block.id,
+                                                        sIdx,
+                                                        'reps',
+                                                        e.target.value
+                                                      )
+                                                    }
+                                                    placeholder="Ex: 5"
+                                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 outline-none focus:border-amber-500"
+                                                  />
+                                                  <input
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    value={setItem.weight}
+                                                    onChange={(e) =>
+                                                      updateSetField(
+                                                        workout.id,
+                                                        block.id,
+                                                        sIdx,
+                                                        'weight',
+                                                        e.target.value
+                                                      )
+                                                    }
+                                                    placeholder="Ex: 115"
+                                                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-100 outline-none focus:border-amber-500"
+                                                  />
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      removeSetRow(
+                                                        workout.id,
+                                                        block.id,
+                                                        sIdx
+                                                      )
+                                                    }
+                                                    disabled={
+                                                      (entry.sets?.length ??
+                                                        0) <= 1
+                                                    }
+                                                    title="Remover set"
+                                                    className="flex items-center justify-center text-zinc-600 transition hover:text-red-400 disabled:opacity-30"
+                                                  >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                  </button>
+                                                </div>
+                                              )
+                                            )}
+                                          </div>
+
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              addSetRow(workout.id, block.id)
+                                            }
+                                            className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-zinc-700 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-amber-500/50 hover:text-amber-300"
+                                          >
+                                            <Plus className="h-3.5 w-3.5" />
+                                            Adicionar Set
+                                          </button>
+                                        </div>
+                                      )}
 
                                     {/* Resultados e RPE do bloco */}
                                     <div className="mt-4 space-y-3 border-t border-zinc-800/80 pt-3.5">

@@ -166,6 +166,36 @@ export default function TrackResults({
                             )}
                           </div>
 
+                          {entry?.sets &&
+                            entry.sets.some(
+                              (s) => s.reps.trim() || s.weight.trim()
+                            ) && (
+                              <div className="mt-2.5 space-y-1 rounded-lg border border-amber-500/20 bg-zinc-950 p-2.5">
+                                {block.strengthPrescription?.targetEffort && (
+                                  <p className="mb-1 text-[10px] font-semibold uppercase text-amber-400">
+                                    {block.strengthPrescription.method} • Alvo:{' '}
+                                    {block.strengthPrescription.targetEffort}
+                                  </p>
+                                )}
+                                {entry.sets.map((s, idx) =>
+                                  s.reps.trim() || s.weight.trim() ? (
+                                    <div
+                                      key={idx}
+                                      className="flex items-center justify-between text-[11px] text-zinc-200"
+                                    >
+                                      <span className="text-zinc-400">
+                                        Set {idx + 1}
+                                      </span>
+                                      <span className="font-semibold">
+                                        {s.reps || '–'} reps ×{' '}
+                                        {s.weight ? `${s.weight} kg` : '–'}
+                                      </span>
+                                    </div>
+                                  ) : null
+                                )}
+                              </div>
+                            )}
+
                           <p className="mt-2 whitespace-pre-wrap text-zinc-300">
                             {entry?.result?.trim()
                               ? entry.result
