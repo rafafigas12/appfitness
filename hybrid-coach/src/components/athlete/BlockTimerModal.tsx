@@ -14,27 +14,77 @@ import {
   X,
 } from 'lucide-react';
 
-function playBeep(freq: number, durationMs: number, volume = 0.25) {
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
   try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext })
         .webkitAudioContext;
-    const ctx = new AudioCtx();
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+/** Desbloqueia o AudioContext num gesto do utilizador (obrigatório em iOS Safari / Android Chrome) */
+function unlockAudio() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    // Ignorado
+  }
+}
+
+function playBeep(freq: number, durationMs: number, volume = 0.45) {
+  try {
+    if ('vibrate' in navigator) {
+      navigator.vibrate(durationMs >= 300 ? [120, 60, 120] : 45);
+    }
+  } catch {
+    // Ignorado
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    const durationSec = durationMs / 1000;
+
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.value = freq;
-    gain.gain.value = volume;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
     osc.connect(gain);
     gain.connect(ctx.destination);
-    osc.start();
-    setTimeout(() => {
-      osc.stop();
-      ctx.close();
-    }, durationMs);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.02);
   } catch {
-    // Silencioso caso o browser bloqueie áudio antes de interação
+    // Silencioso caso o browser bloqueie áudio
   }
 }
 
@@ -177,6 +227,7 @@ export default function BlockTimerModal({
   }, [phase, paused, preset]);
 
   function handleStartOrResume() {
+    unlockAudio();
     if (phase === 'idle' || phase === 'done') {
       setElapsed(0);
       setRounds(0);
@@ -256,7 +307,10 @@ export default function BlockTimerModal({
             </button>
             <button
               type="button"
-              onClick={() => setMuted(!muted)}
+              onClick={() => {
+                if (muted) unlockAudio();
+                setMuted(!muted);
+              }}
               title={muted ? 'Ativar som' : 'Silenciar'}
               className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white"
             >

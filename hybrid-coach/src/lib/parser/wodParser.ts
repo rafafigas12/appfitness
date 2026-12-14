@@ -19,6 +19,16 @@ export interface ParsedBlock {
 
 const SUB_LINE_REGEX = /^\[([a-z0-9_-]+)\]\s*(?::|->)\s*(.+)$/i;
 
+const WARMUP_COOLDOWN_REGEX =
+  /\b(warm[\s-]?up|aquecimento|ativa[cç][aã]o|prepara[cç][aã]o|cool[\s-]?down|retorno\s+[àa]\s+calma|mobilidade|mobility|alongamentos?|stretch(?:ing)?|strech|descompress[aã]o|recupera[cç][aã]o|recovery)\b/i;
+
+export function isWarmupOrCooldownBlock(
+  block: Pick<ParsedBlock, 'label' | 'title'>
+): boolean {
+  if (/^(wu|cd|mob)$/i.test(block.label.trim())) return true;
+  return WARMUP_COOLDOWN_REGEX.test(`${block.label} ${block.title}`);
+}
+
 function detectBlockType(text: string): BlockType {
   const lower = text.toLowerCase();
 

@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import type { ParsedBlock } from '@/lib/parser/wodParser';
+import {
+  isWarmupOrCooldownBlock,
+  type ParsedBlock,
+} from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import {
   CheckCircle2,
@@ -156,7 +159,7 @@ export default function TrackResults({
                               </span>
                             </div>
 
-                            {entry && (
+                            {entry && !isWarmupOrCooldownBlock(block) && (
                               <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
                                 RPE {entry.rpe}/10
                               </span>

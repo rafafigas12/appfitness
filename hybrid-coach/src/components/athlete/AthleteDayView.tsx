@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import type { BlockType, ParsedBlock } from '@/lib/parser/wodParser';
+import {
+  isWarmupOrCooldownBlock,
+  type BlockType,
+  type ParsedBlock,
+} from '@/lib/parser/wodParser';
 import {
   BENCHMARK_CATEGORIES,
   BENCHMARK_LIST,
@@ -320,8 +324,16 @@ export default function AthleteDayView({
 
     try {
       const supabase = createClient();
+      const workout = workouts.find((w) => w.id === workoutId);
       const workoutBlockLogs = blockLogsByWorkout[workoutId] ?? {};
-      const entries = Object.values(workoutBlockLogs);
+      const rpeEligibleIds = new Set(
+        (workout?.blocks ?? [])
+          .filter((b) => !isWarmupOrCooldownBlock(b))
+          .map((b) => b.id)
+      );
+      const entries = Object.entries(workoutBlockLogs)
+        .filter(([blockId]) => rpeEligibleIds.size === 0 || rpeEligibleIds.has(blockId))
+        .map(([, entry]) => entry);
       const doneEntries = entries.filter((e) => e.done);
       const rpeSource = doneEntries.length > 0 ? doneEntries : entries;
       const avgRpe =
@@ -1040,30 +1052,32 @@ export default function AthleteDayView({
                                         />
                                       </div>
 
-                                      <div>
-                                        <div className="mb-1 flex items-center justify-between text-[11px]">
-                                          <span className="text-zinc-400">
-                                            Esforço neste bloco (RPE)
-                                          </span>
-                                          <span className="font-bold text-emerald-400">
-                                            {entry.rpe} / 10
-                                          </span>
+                                      {!isWarmupOrCooldownBlock(block) && (
+                                        <div>
+                                          <div className="mb-1 flex items-center justify-between text-[11px]">
+                                            <span className="text-zinc-400">
+                                              Esforço neste bloco (RPE)
+                                            </span>
+                                            <span className="font-bold text-emerald-400">
+                                              {entry.rpe} / 10
+                                            </span>
+                                          </div>
+                                          <input
+                                            type="range"
+                                            min={1}
+                                            max={10}
+                                            value={entry.rpe}
+                                            onChange={(e) =>
+                                              updateBlockLog(
+                                                workout.id,
+                                                block.id,
+                                                { rpe: Number(e.target.value) }
+                                              )
+                                            }
+                                            className="w-full accent-emerald-500"
+                                          />
                                         </div>
-                                        <input
-                                          type="range"
-                                          min={1}
-                                          max={10}
-                                          value={entry.rpe}
-                                          onChange={(e) =>
-                                            updateBlockLog(
-                                              workout.id,
-                                              block.id,
-                                              { rpe: Number(e.target.value) }
-                                            )
-                                          }
-                                          className="w-full accent-emerald-500"
-                                        />
-                                      </div>
+                                      )}
                                     </div>
                                   </div>
                                 );
