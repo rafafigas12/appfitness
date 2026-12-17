@@ -237,6 +237,26 @@ export default function TrackResults({
                               />
                             </div>
                           )}
+
+                          {entry?.imageUrl && (
+                            <div className="mt-3 space-y-1.5">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-400">
+                                Foto anexada (clica para ampliar)
+                              </span>
+                              <a
+                                href={entry.imageUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block"
+                              >
+                                <img
+                                  src={entry.imageUrl}
+                                  alt={`Foto do bloco ${block.label}`}
+                                  className="max-h-60 w-full rounded-lg bg-black object-contain"
+                                />
+                              </a>
+                            </div>
+                          )}
                         </div>
                       );
                     })}

@@ -73,6 +73,7 @@ export interface BlockLogEntry {
   rpe: number;
   sets?: SetLogEntry[];
   videoUrl?: string;
+  imageUrl?: string;
 }
 
 export interface WorkoutLogRecord {
@@ -156,6 +157,7 @@ function buildAllBlockLogs(
         rpe: saved?.rpe ?? 7,
         sets: initialSets,
         videoUrl: saved?.videoUrl,
+        imageUrl: saved?.imageUrl,
       };
     }
     result[workout.id] = map;
@@ -1267,9 +1269,15 @@ export default function AthleteDayView({
 
                                       <BlockVideoUploader
                                         videoUrl={entry.videoUrl}
+                                        imageUrl={entry.imageUrl}
                                         onChange={(nextUrl) =>
                                           updateBlockLog(workout.id, block.id, {
                                             videoUrl: nextUrl,
+                                          })
+                                        }
+                                        onImageChange={(nextUrl) =>
+                                          updateBlockLog(workout.id, block.id, {
+                                            imageUrl: nextUrl,
                                           })
                                         }
                                       />

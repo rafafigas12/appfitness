@@ -17,15 +17,26 @@ const r2 = new S3Client({
 
 const MAX_SIZE_BY_KIND = {
   audio: 10 * 1024 * 1024, // 10 MB
-  video: 60 * 1024 * 1024, // 60 MB (para a Parte 2)
+  video: 60 * 1024 * 1024, // 60 MB
+  image: 15 * 1024 * 1024, // 15 MB
 };
 
-function inferExtension(contentType: string, kind: 'audio' | 'video'): string {
-  if (contentType.includes('webm')) return 'webm';
-  if (contentType.includes('mp4')) return kind === 'audio' ? 'm4a' : 'mp4';
-  if (contentType.includes('quicktime')) return 'mov';
-  if (contentType.includes('mpeg')) return 'mp3';
-  if (contentType.includes('ogg')) return 'ogg';
+type MediaKind = keyof typeof MAX_SIZE_BY_KIND;
+
+function inferExtension(contentType: string, kind: MediaKind): string {
+  const ct = contentType.toLowerCase();
+  if (kind === 'image') {
+    if (ct.includes('png')) return 'png';
+    if (ct.includes('webp')) return 'webp';
+    if (ct.includes('gif')) return 'gif';
+    if (ct.includes('heic') || ct.includes('heif')) return 'heic';
+    return 'jpg';
+  }
+  if (ct.includes('webm')) return 'webm';
+  if (ct.includes('mp4')) return kind === 'audio' ? 'm4a' : 'mp4';
+  if (ct.includes('quicktime')) return 'mov';
+  if (ct.includes('mpeg')) return 'mp3';
+  if (ct.includes('ogg')) return 'ogg';
   return kind === 'audio' ? 'webm' : 'mp4';
 }
 
@@ -41,13 +52,20 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as {
-      kind?: 'audio' | 'video';
+      kind?: MediaKind;
       contentType?: string;
       sizeBytes?: number;
     };
 
-    const kind = body.kind === 'video' ? 'video' : 'audio';
-    const contentType = body.contentType || (kind === 'audio' ? 'audio/webm' : 'video/mp4');
+    const kind: MediaKind =
+      body.kind === 'video' || body.kind === 'image' ? body.kind : 'audio';
+    const defaultMime =
+      kind === 'image'
+        ? 'image/jpeg'
+        : kind === 'video'
+        ? 'video/mp4'
+        : 'audio/webm';
+    const contentType = body.contentType || defaultMime;
     const sizeBytes = Number(body.sizeBytes || 0);
 
     if (sizeBytes <= 0 || sizeBytes > MAX_SIZE_BY_KIND[kind]) {

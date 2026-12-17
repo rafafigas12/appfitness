@@ -414,7 +414,7 @@ export default async function AthleteXRayPage({
                             (s) => s.reps.trim() || s.weight.trim()
                           )
                         );
-                        if (!entry?.result?.trim() && !hasSets && !entry?.videoUrl) return null;
+                        if (!entry?.result?.trim() && !hasSets && !entry?.videoUrl && !entry?.imageUrl) return null;
                         return (
                           <div
                             key={b.id}
@@ -465,6 +465,20 @@ export default async function AthleteXRayPage({
                                 src={entry.videoUrl}
                                 className="mt-2 max-h-52 w-full rounded-lg bg-black"
                               />
+                            )}
+                            {entry?.imageUrl && (
+                              <a
+                                href={entry.imageUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-2 block"
+                              >
+                                <img
+                                  src={entry.imageUrl}
+                                  alt={`Foto do bloco ${b.label}`}
+                                  className="max-h-52 w-full rounded-lg bg-black object-contain"
+                                />
+                              </a>
                             )}
                           </div>
                         );
