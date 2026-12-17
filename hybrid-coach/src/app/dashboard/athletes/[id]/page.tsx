@@ -414,7 +414,7 @@ export default async function AthleteXRayPage({
                             (s) => s.reps.trim() || s.weight.trim()
                           )
                         );
-                        if (!entry?.result?.trim() && !hasSets) return null;
+                        if (!entry?.result?.trim() && !hasSets && !entry?.videoUrl) return null;
                         return (
                           <div
                             key={b.id}
@@ -456,6 +456,15 @@ export default async function AthleteXRayPage({
                               <p className="mt-1 whitespace-pre-wrap text-zinc-300">
                                 {entry.result}
                               </p>
+                            )}
+                            {entry?.videoUrl && (
+                              <video
+                                controls
+                                playsInline
+                                preload="metadata"
+                                src={entry.videoUrl}
+                                className="mt-2 max-h-52 w-full rounded-lg bg-black"
+                              />
                             )}
                           </div>
                         );

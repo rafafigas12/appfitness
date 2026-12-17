@@ -222,6 +222,21 @@ export default function TrackResults({
                               ? entry.result
                               : 'Sem observações registadas.'}
                           </p>
+
+                          {entry?.videoUrl && (
+                            <div className="mt-3 space-y-1.5">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                                Vídeo técnico
+                              </span>
+                              <video
+                                controls
+                                playsInline
+                                preload="metadata"
+                                src={entry.videoUrl}
+                                className="max-h-60 w-full rounded-lg bg-black"
+                              />
+                            </div>
+                          )}
                         </div>
                       );
                     })}

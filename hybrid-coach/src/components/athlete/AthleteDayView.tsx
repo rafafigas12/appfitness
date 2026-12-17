@@ -44,6 +44,7 @@ import BlockTimerModal from './BlockTimerModal';
 import PlateLoaderModal from './PlateLoaderModal';
 import ReadinessCard, { type ReadinessCheckin } from './ReadinessCard';
 import BlockHistoryModal from './BlockHistoryModal';
+import BlockVideoUploader from './BlockVideoUploader';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 
 export interface AthleteTrack {
@@ -71,6 +72,7 @@ export interface BlockLogEntry {
   result: string;
   rpe: number;
   sets?: SetLogEntry[];
+  videoUrl?: string;
 }
 
 export interface WorkoutLogRecord {
@@ -153,6 +155,7 @@ function buildAllBlockLogs(
         result: saved?.result ?? '',
         rpe: saved?.rpe ?? 7,
         sets: initialSets,
+        videoUrl: saved?.videoUrl,
       };
     }
     result[workout.id] = map;
@@ -1261,6 +1264,15 @@ export default function AthleteDayView({
                                           />
                                         </div>
                                       )}
+
+                                      <BlockVideoUploader
+                                        videoUrl={entry.videoUrl}
+                                        onChange={(nextUrl) =>
+                                          updateBlockLog(workout.id, block.id, {
+                                            videoUrl: nextUrl,
+                                          })
+                                        }
+                                      />
                                     </div>
                                   </div>
                                 );
