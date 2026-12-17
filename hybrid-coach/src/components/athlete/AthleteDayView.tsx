@@ -45,6 +45,7 @@ import PlateLoaderModal from './PlateLoaderModal';
 import ReadinessCard, { type ReadinessCheckin } from './ReadinessCard';
 import BlockHistoryModal from './BlockHistoryModal';
 import BlockVideoUploader from './BlockVideoUploader';
+import BlockDemoVideosViewer from './BlockDemoVideosViewer';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 
 export interface AthleteTrack {
@@ -989,6 +990,13 @@ export default function AthleteDayView({
                                         </div>
                                       );
                                     })()}
+
+                                    {block.demoVideos &&
+                                      block.demoVideos.length > 0 && (
+                                        <BlockDemoVideosViewer
+                                          videos={block.demoVideos}
+                                        />
+                                      )}
 
                                     {/* Botões de Timer Inteligente */}
                                     {(() => {

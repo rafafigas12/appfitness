@@ -13,6 +13,13 @@ export interface StrengthPrescription {
   setsCount: number;    // Ex: 4
 }
 
+export interface BlockDemoVideo {
+  id: string;
+  title: string;
+  url: string;
+  source: 'r2' | 'link';
+}
+
 export interface ParsedBlock {
   id: string;
   label: string; // Ex: "A", "B", "WOD"
@@ -24,6 +31,7 @@ export interface ParsedBlock {
   detectedPercentages: number[]; // Ex: [80, 85]
   detectedMetrics: string[]; // Ex: ["AMRAP 12'", "Z2", "1:50/500m"]
   strengthPrescription?: StrengthPrescription;
+  demoVideos?: BlockDemoVideo[];
 }
 
 const SUB_LINE_REGEX = /^\[([a-z0-9_-]+)\]\s*(?::|->)\s*(.+)$/i;

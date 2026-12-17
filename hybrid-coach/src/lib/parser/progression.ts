@@ -30,5 +30,18 @@ export function applyProgressionToBlocks(
 ): ParsedBlock[] {
   const combined = blocks.map((b) => b.rawText).join('\n\n');
   const shifted = shiftPercentagesInText(combined, deltaPct);
-  return parseWorkoutText(shifted);
+  const reparsed = parseWorkoutText(shifted);
+
+  return reparsed.map((block, idx) => {
+    const original = blocks[idx];
+    if (!original) return block;
+    return {
+      ...block,
+      demoVideos: original.demoVideos,
+      strengthPrescription:
+        original.type === 'strength'
+          ? original.strengthPrescription
+          : block.strengthPrescription,
+    };
+  });
 }

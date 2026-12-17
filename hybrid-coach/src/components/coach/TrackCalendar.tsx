@@ -4,11 +4,13 @@ import { useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
   parseWorkoutText,
+  type BlockDemoVideo,
   type BlockType,
   type ParsedBlock,
   type StrengthMethod,
   type StrengthPrescription,
 } from '@/lib/parser/wodParser';
+import BlockDemoVideosEditor from './BlockDemoVideosEditor';
 import TrackResults, { type CoachWorkoutLog } from './TrackResults';
 import {
   BookMarked,
@@ -121,15 +123,31 @@ export default function TrackCalendar({
     return initial;
   });
 
+  const [videoOverrides, setVideoOverrides] = useState<
+    Record<string, BlockDemoVideo[]>
+  >(() => {
+    const initial: Record<string, BlockDemoVideo[]> = {};
+    for (const b of selectedWorkout?.blocks ?? []) {
+      if (b.demoVideos && b.demoVideos.length > 0) {
+        initial[b.id] = b.demoVideos;
+      }
+    }
+    return initial;
+  });
+
   const parsedBlocks = useMemo(() => {
     return parseWorkoutText(rawText).map((block) => {
-      if (block.type !== 'strength') return block;
-      const override = strengthOverrides[block.id];
-      return override
-        ? { ...block, strengthPrescription: override }
-        : block;
+      const strengthOverride =
+        block.type === 'strength' ? strengthOverrides[block.id] : undefined;
+      const demoVideos = videoOverrides[block.id];
+
+      return {
+        ...block,
+        ...(strengthOverride ? { strengthPrescription: strengthOverride } : {}),
+        ...(demoVideos && demoVideos.length > 0 ? { demoVideos } : {}),
+      };
     });
-  }, [rawText, strengthOverrides]);
+  }, [rawText, strengthOverrides, videoOverrides]);
 
   function updateStrengthConfig(
     block: ParsedBlock,
@@ -180,6 +198,14 @@ export default function TrackCalendar({
       }
     }
     setStrengthOverrides(nextOverrides);
+
+    const nextVideos: Record<string, BlockDemoVideo[]> = {};
+    for (const b of existing?.blocks ?? []) {
+      if (b.demoVideos && b.demoVideos.length > 0) {
+        nextVideos[b.id] = b.demoVideos;
+      }
+    }
+    setVideoOverrides(nextVideos);
   }
 
   function shiftWeek(days: number) {
@@ -614,6 +640,16 @@ export default function TrackCalendar({
                         ))}
                       </div>
                     )}
+
+                    <BlockDemoVideosEditor
+                      videos={block.demoVideos ?? []}
+                      onChange={(nextVideos) =>
+                        setVideoOverrides((prev) => ({
+                          ...prev,
+                          [block.id]: nextVideos,
+                        }))
+                      }
+                    />
 
                     {(block.detectedPercentages.length > 0 ||
                       block.detectedMetrics.length > 0) && (
