@@ -93,6 +93,18 @@ export default function ReadinessCard({
 
       onSaved(data as ReadinessCheckin);
       setEditing(false);
+
+      fetch('/api/push/athlete-alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          trigger: 'checkin',
+          sleep,
+          energy,
+          soreness,
+          notes,
+        }),
+      }).catch(() => {});
     } finally {
       setSaving(false);
     }

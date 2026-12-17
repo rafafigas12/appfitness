@@ -46,6 +46,7 @@ import ReadinessCard, { type ReadinessCheckin } from './ReadinessCard';
 import BlockHistoryModal from './BlockHistoryModal';
 import BlockVideoUploader from './BlockVideoUploader';
 import BlockDemoVideosViewer from './BlockDemoVideosViewer';
+import PushNotificationToggle from '../PushNotificationToggle';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 
 export interface AthleteTrack {
@@ -431,6 +432,22 @@ export default function AthleteDayView({
         [workoutId]: data as WorkoutLogRecord,
       }));
       setSavedWorkoutId(workoutId);
+
+      const combinedNotes = Object.values(workoutBlockLogs)
+        .map((b) => b.result?.trim())
+        .filter(Boolean)
+        .join(' | ');
+
+      fetch('/api/push/athlete-alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          trigger: 'workout_log',
+          workoutTitle: workout?.title ?? 'Treino',
+          rpe: avgRpe,
+          combinedNotes,
+        }),
+      }).catch(() => {});
     } finally {
       setSavingWorkoutId(null);
     }
@@ -521,6 +538,10 @@ export default function AthleteDayView({
               Adaptações{activeTags.length > 0 ? ` (${activeTags.length})` : ''}
             </span>
           </button>
+
+          <div className="col-span-2 sm:col-span-1">
+            <PushNotificationToggle />
+          </div>
         </div>
 
         <div className="flex items-center justify-end gap-1.5">

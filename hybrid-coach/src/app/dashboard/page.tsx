@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
+import PushNotificationToggle from '@/components/PushNotificationToggle';
 import TracksManager, { type Track } from '@/components/coach/TracksManager';
 import FatigueRadar from '@/components/coach/FatigueRadar';
 import {
@@ -117,7 +118,8 @@ export default async function CoachDashboard() {
             </span>
             <h1 className="truncate text-lg font-bold">Olá, {displayName}</h1>
           </div>
-          <div className="shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
+            <PushNotificationToggle />
             <LogoutButton />
           </div>
         </div>

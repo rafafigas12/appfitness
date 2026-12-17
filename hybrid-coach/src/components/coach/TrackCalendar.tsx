@@ -257,6 +257,16 @@ export default function TrackCalendar({
 
         if (error) throw error;
         setWorkouts((prev) => [...prev, data as WorkoutRecord]);
+
+        fetch('/api/push/workout-published', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            trackId,
+            workoutTitle: workoutTitle,
+            scheduledDate: selectedDate,
+          }),
+        }).catch(() => {});
       }
 
       setFeedback('Treino guardado com sucesso.');
