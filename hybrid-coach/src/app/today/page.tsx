@@ -78,7 +78,9 @@ export default async function AthleteToday() {
   // 4. Registos já feitos pelo atleta
   const { data: rawLogs } = await supabase
     .from('workout_logs')
-    .select('id, workout_id, results, rpe, athlete_notes, coach_feedback_text')
+    .select(
+      'id, workout_id, results, rpe, athlete_notes, coach_feedback_text, coach_feedback_audio_url'
+    )
     .eq('athlete_id', user.id);
 
   const initialLogs: Record<string, WorkoutLogRecord> = {};
@@ -90,6 +92,7 @@ export default async function AthleteToday() {
       rpe: l.rpe,
       athlete_notes: l.athlete_notes,
       coach_feedback_text: l.coach_feedback_text,
+      coach_feedback_audio_url: l.coach_feedback_audio_url,
     };
   }
 

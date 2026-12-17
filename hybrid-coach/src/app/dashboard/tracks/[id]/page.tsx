@@ -76,7 +76,7 @@ export default async function TrackDetailPage({
     const { data: rawLogs } = await supabase
       .from('workout_logs')
       .select(
-        'id, workout_id, athlete_id, results, rpe, athlete_notes, coach_feedback_text, completed_at, profiles(full_name, email), workouts(id, title, scheduled_date, blocks)'
+        'id, workout_id, athlete_id, results, rpe, athlete_notes, coach_feedback_text, coach_feedback_audio_url, completed_at, profiles(full_name, email), workouts(id, title, scheduled_date, blocks)'
       )
       .in('workout_id', workoutIds)
       .order('completed_at', { ascending: false });
@@ -102,6 +102,7 @@ export default async function TrackDetailPage({
         rpe: row.rpe,
         athlete_notes: row.athlete_notes,
         coach_feedback_text: row.coach_feedback_text,
+        coach_feedback_audio_url: row.coach_feedback_audio_url,
         completed_at: row.completed_at,
       };
     });

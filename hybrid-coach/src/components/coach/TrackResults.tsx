@@ -7,6 +7,7 @@ import {
   type ParsedBlock,
 } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
+import VoiceRecorder from './VoiceRecorder';
 import {
   CheckCircle2,
   Circle,
@@ -31,6 +32,7 @@ export interface CoachWorkoutLog {
   rpe: number | null;
   athlete_notes: string | null;
   coach_feedback_text: string | null;
+  coach_feedback_audio_url?: string | null;
   completed_at: string;
 }
 
@@ -78,6 +80,25 @@ export default function TrackResults({
       setSavedId(logId);
     } finally {
       setSavingId(null);
+    }
+  }
+
+  async function handleSaveAudio(logId: string, audioUrl: string | null) {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('workout_logs')
+      .update({ coach_feedback_audio_url: audioUrl })
+      .eq('id', logId);
+
+    if (!error) {
+      setLogs((prev) =>
+        prev.map((item) =>
+          item.id === logId
+            ? { ...item, coach_feedback_audio_url: audioUrl }
+            : item
+        )
+      );
+      setSavedId(logId);
     }
   }
 
@@ -244,6 +265,12 @@ export default function TrackResults({
                     {savingId === log.id ? 'A enviar...' : 'Enviar Feedback'}
                   </button>
                 </div>
+
+                <VoiceRecorder
+                  existingUrl={log.coach_feedback_audio_url}
+                  onUploaded={(url) => handleSaveAudio(log.id, url)}
+                  onRemoved={() => handleSaveAudio(log.id, null)}
+                />
 
                 {savedId === log.id && (
                   <p className="text-[11px] font-medium text-emerald-400">

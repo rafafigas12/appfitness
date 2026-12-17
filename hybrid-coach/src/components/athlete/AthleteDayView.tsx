@@ -83,6 +83,7 @@ export interface WorkoutLogRecord {
   rpe: number | null;
   athlete_notes: string | null;
   coach_feedback_text?: string | null;
+  coach_feedback_audio_url?: string | null;
 }
 
 const BLOCK_STYLES: Record<BlockType, { label: string; badge: string }> = {
@@ -851,12 +852,22 @@ export default function AthleteDayView({
                                 </div>
                               )}
 
-                              {workoutLog?.coach_feedback_text && (
-                                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs text-emerald-200">
-                                  <span className="font-semibold text-emerald-400">
-                                    Feedback do Treinador:{' '}
-                                  </span>
-                                  {workoutLog.coach_feedback_text}
+                              {(workoutLog?.coach_feedback_text ||
+                                workoutLog?.coach_feedback_audio_url) && (
+                                <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs text-emerald-200">
+                                  <p className="font-semibold text-emerald-400">
+                                    Feedback do Treinador
+                                  </p>
+                                  {workoutLog.coach_feedback_text && (
+                                    <p>{workoutLog.coach_feedback_text}</p>
+                                  )}
+                                  {workoutLog.coach_feedback_audio_url && (
+                                    <audio
+                                      controls
+                                      src={workoutLog.coach_feedback_audio_url}
+                                      className="h-9 w-full"
+                                    />
+                                  )}
                                 </div>
                               )}
                             </div>
