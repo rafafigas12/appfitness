@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Dumbbell, UserCheck } from 'lucide-react';
@@ -15,6 +15,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [nextUrl, setNextUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//')) {
+      setNextUrl(next);
+    }
+    if (params.get('mode') === 'signup') {
+      setIsSignUp(true);
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,6 +50,11 @@ export default function LoginPage() {
         if (signUpError) throw signUpError;
 
         if (data.user) {
+          if (nextUrl) {
+            router.push(nextUrl);
+            router.refresh();
+            return;
+          }
           router.push(role === 'coach' ? '/dashboard' : '/today');
           router.refresh();
         }
@@ -51,6 +68,11 @@ export default function LoginPage() {
         if (signInError) throw signInError;
 
         if (data.user) {
+          if (nextUrl) {
+            router.push(nextUrl);
+            router.refresh();
+            return;
+          }
           const { data: profile } = await supabase
             .from('profiles')
             .select('role')

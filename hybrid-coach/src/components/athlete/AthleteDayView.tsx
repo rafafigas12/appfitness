@@ -47,6 +47,7 @@ import BlockHistoryModal from './BlockHistoryModal';
 import BlockVideoUploader from './BlockVideoUploader';
 import BlockDemoVideosViewer from './BlockDemoVideosViewer';
 import PushNotificationToggle from '../PushNotificationToggle';
+import JoinByCodeModal from './JoinByCodeModal';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 
 export interface AthleteTrack {
@@ -538,6 +539,8 @@ export default function AthleteDayView({
               Adaptações{activeTags.length > 0 ? ` (${activeTags.length})` : ''}
             </span>
           </button>
+
+          <JoinByCodeModal />
 
           <div className="col-span-2 sm:col-span-1">
             <PushNotificationToggle />

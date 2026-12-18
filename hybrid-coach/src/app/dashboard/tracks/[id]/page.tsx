@@ -7,6 +7,9 @@ import TrackCalendar, {
 import TrackAthletes, {
   type TrackMember,
 } from '@/components/coach/TrackAthletes';
+import TrackInvitePanel, {
+  type PendingMember,
+} from '@/components/coach/TrackInvitePanel';
 import type { CoachWorkoutLog } from '@/components/coach/TrackResults';
 import type { CoachTemplate } from '@/components/coach/TemplatesModal';
 import type { ParsedBlock } from '@/lib/parser/wodParser';
@@ -53,6 +56,7 @@ export default async function TrackDetailPage({
     .from('track_memberships')
     .select('id, status, athlete_id, profiles(full_name, email)')
     .eq('track_id', track.id)
+    .eq('status', 'active')
     .order('joined_at', { ascending: false });
 
   const initialMembers: TrackMember[] = (rawMembers ?? []).map((row) => {
@@ -67,6 +71,25 @@ export default async function TrackDetailPage({
       email: profile?.email ?? '',
     };
   });
+
+  const { data: pendingRows } = await supabase.rpc(
+    'get_track_pending_memberships',
+    { p_track_id: id }
+  );
+
+  const pendingMembers: PendingMember[] = (
+    (pendingRows as {
+      id: string;
+      athlete_id: string;
+      full_name: string;
+      email: string;
+    }[]) ?? []
+  ).map((row) => ({
+    id: row.id,
+    athleteId: row.athlete_id,
+    fullName: row.full_name || 'Atleta',
+    email: row.email || '',
+  }));
 
   // Carrega os registos de treino submetidos pelos atletas neste track
   const workoutIds = (workouts ?? []).map((w) => w.id);
@@ -130,6 +153,13 @@ export default async function TrackDetailPage({
       </header>
 
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        <TrackInvitePanel
+          trackId={track.id}
+          initialCode={track.invite_code}
+          initialEnabled={track.invite_enabled}
+          initialRequireApproval={track.require_approval}
+          initialPending={pendingMembers}
+        />
         <TrackAthletes trackId={track.id} initialMembers={initialMembers} />
         <TrackCalendar
           trackId={track.id}
