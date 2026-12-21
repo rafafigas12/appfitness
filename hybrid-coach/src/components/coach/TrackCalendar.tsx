@@ -6,6 +6,7 @@ import {
   parseWorkoutText,
   type BlockDemoVideo,
   type BlockType,
+  type LeaderboardSort,
   type ParsedBlock,
   type StrengthMethod,
   type StrengthPrescription,
@@ -21,6 +22,7 @@ import {
   Plus,
   Save,
   Trash2,
+  Trophy,
   Sparkles,
 } from 'lucide-react';
 import TemplatesModal, { type CoachTemplate } from './TemplatesModal';
@@ -135,19 +137,40 @@ export default function TrackCalendar({
     return initial;
   });
 
+  const [leaderboardOverrides, setLeaderboardOverrides] = useState<
+    Record<string, { enabled: boolean; sort: LeaderboardSort }>
+  >(() => {
+    const initial: Record<string, { enabled: boolean; sort: LeaderboardSort }> = {};
+    for (const b of selectedWorkout?.blocks ?? []) {
+      if (b.leaderboardEnabled) {
+        initial[b.id] = {
+          enabled: true,
+          sort:
+            b.leaderboardSort ??
+            (b.type === 'strength' ? 'score_desc' : 'time_asc'),
+        };
+      }
+    }
+    return initial;
+  });
+
   const parsedBlocks = useMemo(() => {
     return parseWorkoutText(rawText).map((block) => {
       const strengthOverride =
         block.type === 'strength' ? strengthOverrides[block.id] : undefined;
       const demoVideos = videoOverrides[block.id];
+      const lb = leaderboardOverrides[block.id];
 
       return {
         ...block,
         ...(strengthOverride ? { strengthPrescription: strengthOverride } : {}),
         ...(demoVideos && demoVideos.length > 0 ? { demoVideos } : {}),
+        ...(lb?.enabled
+          ? { leaderboardEnabled: true, leaderboardSort: lb.sort }
+          : { leaderboardEnabled: false }),
       };
     });
-  }, [rawText, strengthOverrides, videoOverrides]);
+  }, [rawText, strengthOverrides, videoOverrides, leaderboardOverrides]);
 
   function updateStrengthConfig(
     block: ParsedBlock,
@@ -206,6 +229,22 @@ export default function TrackCalendar({
       }
     }
     setVideoOverrides(nextVideos);
+
+    const nextLeaderboard: Record<
+      string,
+      { enabled: boolean; sort: LeaderboardSort }
+    > = {};
+    for (const b of existing?.blocks ?? []) {
+      if (b.leaderboardEnabled) {
+        nextLeaderboard[b.id] = {
+          enabled: true,
+          sort:
+            b.leaderboardSort ??
+            (b.type === 'strength' ? 'score_desc' : 'time_asc'),
+        };
+      }
+    }
+    setLeaderboardOverrides(nextLeaderboard);
   }
 
   function shiftWeek(days: number) {
@@ -660,6 +699,51 @@ export default function TrackCalendar({
                         }))
                       }
                     />
+
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2">
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-200">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(block.leaderboardEnabled)}
+                          onChange={(e) =>
+                            setLeaderboardOverrides((prev) => ({
+                              ...prev,
+                              [block.id]: {
+                                enabled: e.target.checked,
+                                sort:
+                                  prev[block.id]?.sort ??
+                                  (block.type === 'strength'
+                                    ? 'score_desc'
+                                    : 'time_asc'),
+                              },
+                            }))
+                          }
+                          className="h-4 w-4 accent-amber-500"
+                        />
+                        <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                        <span>Leaderboard pública neste bloco</span>
+                      </label>
+
+                      {block.leaderboardEnabled && (
+                        <select
+                          value={block.leaderboardSort ?? 'score_desc'}
+                          onChange={(e) =>
+                            setLeaderboardOverrides((prev) => ({
+                              ...prev,
+                              [block.id]: {
+                                enabled: true,
+                                sort: e.target.value as LeaderboardSort,
+                              },
+                            }))
+                          }
+                          className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200 outline-none focus:border-amber-500"
+                        >
+                          <option value="time_asc">Mais rápido (Tempo)</option>
+                          <option value="score_desc">Mais alto (Reps / Kg)</option>
+                          <option value="recent">Feed (Ordem de registo)</option>
+                        </select>
+                      )}
+                    </div>
 
                     {(block.detectedPercentages.length > 0 ||
                       block.detectedMetrics.length > 0) && (

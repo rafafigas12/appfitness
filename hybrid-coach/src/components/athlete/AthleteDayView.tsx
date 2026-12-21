@@ -34,6 +34,7 @@ import {
   Sun,
   Timer,
   Trash2,
+  Trophy,
   X,
 } from 'lucide-react';
 import {
@@ -48,6 +49,8 @@ import BlockVideoUploader from './BlockVideoUploader';
 import BlockDemoVideosViewer from './BlockDemoVideosViewer';
 import PushNotificationToggle from '../PushNotificationToggle';
 import JoinByCodeModal from './JoinByCodeModal';
+import BlockLeaderboard from './BlockLeaderboard';
+import BlockScoreModal from './BlockScoreModal';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 
 export interface AthleteTrack {
@@ -247,6 +250,13 @@ export default function AthleteDayView({
 
   const [savingWorkoutId, setSavingWorkoutId] = useState<string | null>(null);
   const [savedWorkoutId, setSavedWorkoutId] = useState<string | null>(null);
+  const [scoreModal, setScoreModal] = useState<{
+    workoutId: string;
+    blockId: string;
+    blockTitle: string;
+    sort?: ParsedBlock['leaderboardSort'];
+  } | null>(null);
+  const [leaderboardRefreshKey, setLeaderboardRefreshKey] = useState(0);
 
   const weekDays = useMemo(() => {
     return Array.from({ length: 7 }, (_, i) => {
@@ -387,14 +397,18 @@ export default function AthleteDayView({
     }
   }
 
-  async function handleSaveLog(workoutId: string) {
+  async function handleSaveLog(
+    workoutId: string,
+    overrideBlockLogs?: Record<string, BlockLogEntry>
+  ) {
     setSavingWorkoutId(workoutId);
     setSavedWorkoutId(null);
 
     try {
       const supabase = createClient();
       const workout = workouts.find((w) => w.id === workoutId);
-      const workoutBlockLogs = blockLogsByWorkout[workoutId] ?? {};
+      const workoutBlockLogs =
+        overrideBlockLogs ?? blockLogsByWorkout[workoutId] ?? {};
       const rpeEligibleIds = new Set(
         (workout?.blocks ?? [])
           .filter((b) => !isWarmupOrCooldownBlock(b))
@@ -433,6 +447,7 @@ export default function AthleteDayView({
         [workoutId]: data as WorkoutLogRecord,
       }));
       setSavedWorkoutId(workoutId);
+      setLeaderboardRefreshKey((k) => k + 1);
 
       const combinedNotes = Object.values(workoutBlockLogs)
         .map((b) => b.result?.trim())
@@ -1063,6 +1078,25 @@ export default function AthleteDayView({
                                             <History className="h-3.5 w-3.5 text-zinc-400" />
                                             Histórico
                                           </button>
+                                          {block.leaderboardEnabled && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setScoreModal({
+                                                  workoutId: workout.id,
+                                                  blockId: block.id,
+                                                  blockTitle: `${block.label}. ${block.title}`,
+                                                  sort: block.leaderboardSort,
+                                                })
+                                              }
+                                              className="flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20"
+                                            >
+                                              <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                                              {entry.result.trim()
+                                                ? 'Editar Score'
+                                                : 'Registar Score'}
+                                            </button>
+                                          )}
                                         </div>
                                       );
                                     })()}
@@ -1313,6 +1347,15 @@ export default function AthleteDayView({
                                           })
                                         }
                                       />
+
+                                      {block.leaderboardEnabled && (
+                                        <BlockLeaderboard
+                                          workoutId={workout.id}
+                                          blockId={block.id}
+                                          sort={block.leaderboardSort}
+                                          refreshKey={leaderboardRefreshKey}
+                                        />
+                                      )}
                                     </div>
                                   </div>
                                 );
@@ -1373,6 +1416,44 @@ export default function AthleteDayView({
           workouts={workouts}
           logs={logs}
           onClose={() => setHistoryQuery(null)}
+        />
+      )}
+
+      {scoreModal && (
+        <BlockScoreModal
+          blockTitle={scoreModal.blockTitle}
+          sort={scoreModal.sort}
+          initialScore={
+            blockLogsByWorkout[scoreModal.workoutId]?.[scoreModal.blockId]
+              ?.result ?? ''
+          }
+          initialDone={
+            blockLogsByWorkout[scoreModal.workoutId]?.[scoreModal.blockId]
+              ?.done ?? false
+          }
+          onSave={async (score, markDone) => {
+            const currentWorkoutBlocks =
+              blockLogsByWorkout[scoreModal.workoutId] ?? {};
+            const currentBlock = currentWorkoutBlocks[scoreModal.blockId] ?? {
+              done: false,
+              result: '',
+              rpe: 7,
+            };
+            const nextWorkoutBlocks: Record<string, BlockLogEntry> = {
+              ...currentWorkoutBlocks,
+              [scoreModal.blockId]: {
+                ...currentBlock,
+                result: score,
+                done: markDone ? true : currentBlock.done,
+              },
+            };
+            setBlockLogsByWorkout((prev) => ({
+              ...prev,
+              [scoreModal.workoutId]: nextWorkoutBlocks,
+            }));
+            await handleSaveLog(scoreModal.workoutId, nextWorkoutBlocks);
+          }}
+          onClose={() => setScoreModal(null)}
         />
       )}
     </div>

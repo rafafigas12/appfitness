@@ -20,6 +20,8 @@ export interface BlockDemoVideo {
   source: 'r2' | 'link';
 }
 
+export type LeaderboardSort = 'time_asc' | 'score_desc' | 'recent';
+
 export interface ParsedBlock {
   id: string;
   label: string; // Ex: "A", "B", "WOD"
@@ -32,6 +34,8 @@ export interface ParsedBlock {
   detectedMetrics: string[]; // Ex: ["AMRAP 12'", "Z2", "1:50/500m"]
   strengthPrescription?: StrengthPrescription;
   demoVideos?: BlockDemoVideo[];
+  leaderboardEnabled?: boolean;
+  leaderboardSort?: LeaderboardSort;
 }
 
 const SUB_LINE_REGEX = /^\[([a-z0-9_-]+)\]\s*(?::|->)\s*(.+)$/i;

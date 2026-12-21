@@ -38,6 +38,8 @@ export function applyProgressionToBlocks(
     return {
       ...block,
       demoVideos: original.demoVideos,
+      leaderboardEnabled: original.leaderboardEnabled,
+      leaderboardSort: original.leaderboardSort,
       strengthPrescription:
         original.type === 'strength'
           ? original.strengthPrescription
