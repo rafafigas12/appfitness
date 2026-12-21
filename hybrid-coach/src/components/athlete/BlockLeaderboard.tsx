@@ -8,6 +8,10 @@ import {
   type LeaderboardRow,
   type RankedLeaderboardEntry,
 } from '@/lib/analytics/leaderboard';
+import {
+  getInitials,
+  getNationalityFlag,
+} from '@/lib/profile/profileHelpers';
 import { ChevronDown, ChevronUp, RefreshCw, Trophy } from 'lucide-react';
 
 const SORT_LABELS: Record<LeaderboardSort, string> = {
@@ -134,34 +138,55 @@ export default function BlockLeaderboard({
             </p>
           ) : (
             <div className="space-y-1.5">
-              {entries?.map((entry) => (
-                <div
-                  key={entry.athlete_id}
-                  className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${
-                    entry.is_me
-                      ? 'border-emerald-500/40 bg-emerald-500/10'
-                      : 'border-zinc-800 bg-zinc-900/70'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="w-6 shrink-0 text-center font-mono text-xs font-bold text-amber-300">
-                      {medalBadge(entry.rank)}
-                    </span>
-                    <span className="truncate font-medium text-zinc-100">
-                      {entry.athlete_name}
-                      {entry.is_me && (
-                        <span className="ml-1.5 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                          Tu
-                        </span>
+              {entries?.map((entry) => {
+                const flag = getNationalityFlag(entry.nationality);
+                return (
+                  <div
+                    key={entry.athlete_id}
+                    className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${
+                      entry.is_me
+                        ? 'border-emerald-500/40 bg-emerald-500/10'
+                        : 'border-zinc-800 bg-zinc-900/70'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="w-6 shrink-0 text-center font-mono text-xs font-bold text-amber-300">
+                        {medalBadge(entry.rank)}
+                      </span>
+
+                      {entry.avatar_url ? (
+                        <img
+                          src={entry.avatar_url}
+                          alt={entry.athlete_name}
+                          className="h-7 w-7 shrink-0 rounded-full border border-zinc-700 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 text-[10px] font-semibold text-zinc-300">
+                          {getInitials(entry.athlete_name)}
+                        </div>
                       )}
+
+                      <span className="truncate font-medium text-zinc-100">
+                        {entry.athlete_name}
+                        {flag && (
+                          <span className="ml-1.5" title={entry.nationality ?? ''}>
+                            {flag}
+                          </span>
+                        )}
+                        {entry.is_me && (
+                          <span className="ml-1.5 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            Tu
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    <span className="shrink-0 font-mono text-xs font-semibold text-zinc-200">
+                      {entry.displayScore}
                     </span>
                   </div>
-
-                  <span className="shrink-0 font-mono text-xs font-semibold text-zinc-200">
-                    {entry.displayScore}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

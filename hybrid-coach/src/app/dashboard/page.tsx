@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
@@ -119,6 +120,12 @@ export default async function CoachDashboard() {
             <h1 className="truncate text-lg font-bold">Olá, {displayName}</h1>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/profile"
+              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40"
+            >
+              Perfil
+            </Link>
             <PushNotificationToggle />
             <LogoutButton />
           </div>

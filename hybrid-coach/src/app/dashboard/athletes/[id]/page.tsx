@@ -10,6 +10,11 @@ import type { ParsedBlock } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import AthleteTagsEditor from '@/components/coach/AthleteTagsEditor';
 import {
+  calcAgeFromBirthDate,
+  getInitials,
+  getNationalityFlag,
+} from '@/lib/profile/profileHelpers';
+import {
   Activity,
   ArrowLeft,
   CheckCircle2,
@@ -55,7 +60,9 @@ export default async function AthleteXRayPage({
   const [profileRes, benchmarksRes, checkinsRes, logsRes] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, full_name, email, injury_tags')
+      .select(
+        'id, full_name, email, injury_tags, avatar_url, birth_date, nationality, gender, height_cm, weight_kg, instagram_handle, bio'
+      )
       .eq('id', athleteId)
       .single(),
     supabase
@@ -169,6 +176,67 @@ export default async function AthleteXRayPage({
       </header>
 
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        {/* Ficha do Atleta */}
+        {(() => {
+          const flag = getNationalityFlag(athlete.nationality);
+          const age = calcAgeFromBirthDate(athlete.birth_date);
+
+          return (
+            <section className="flex flex-wrap items-start gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
+              {athlete.avatar_url ? (
+                <img
+                  src={athlete.avatar_url}
+                  alt={athlete.full_name || 'Atleta'}
+                  className="h-16 w-16 shrink-0 rounded-full border-2 border-zinc-700 object-cover"
+                />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-zinc-800 bg-zinc-900 text-lg font-bold text-zinc-300">
+                  {getInitials(athlete.full_name)}
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <h2 className="flex flex-wrap items-center gap-2 text-2xl font-bold text-zinc-50">
+                  <span>{athlete.full_name || 'Atleta'}</span>
+                  {flag && <span className="text-xl">{flag}</span>}
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                  {age !== null && (
+                    <span className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-zinc-300">
+                      {age} anos
+                    </span>
+                  )}
+                  {athlete.height_cm && (
+                    <span className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-zinc-300">
+                      {athlete.height_cm} cm
+                    </span>
+                  )}
+                  {athlete.weight_kg && (
+                    <span className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-zinc-300">
+                      {athlete.weight_kg} kg
+                    </span>
+                  )}
+                  {athlete.instagram_handle && (
+                    <a
+                      href={`https://instagram.com/${athlete.instagram_handle}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-emerald-400 hover:border-emerald-500/40"
+                    >
+                      @{athlete.instagram_handle}
+                    </a>
+                  )}
+                </div>
+
+                {athlete.bio && (
+                  <p className="max-w-2xl text-xs text-zinc-400">{athlete.bio}</p>
+                )}
+              </div>
+            </section>
+          );
+        })()}
+
         {/* KPIs Rápidos */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">

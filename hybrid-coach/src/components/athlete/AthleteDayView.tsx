@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import {
   isWarmupOrCooldownBlock,
@@ -556,6 +557,13 @@ export default function AthleteDayView({
           </button>
 
           <JoinByCodeModal />
+
+          <Link
+            href="/profile"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:py-2"
+          >
+            Perfil
+          </Link>
 
           <div className="col-span-2 sm:col-span-1">
             <PushNotificationToggle />

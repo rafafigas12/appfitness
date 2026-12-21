@@ -3,6 +3,8 @@ import type { LeaderboardSort } from '@/lib/parser/wodParser';
 export interface LeaderboardRow {
   athlete_id: string;
   athlete_name: string;
+  avatar_url?: string | null;
+  nationality?: string | null;
   result_text: string;
   sets_json: { reps?: string; weight?: string }[];
   is_done: boolean;
