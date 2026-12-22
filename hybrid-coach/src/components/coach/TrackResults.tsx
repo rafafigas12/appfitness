@@ -78,6 +78,20 @@ export default function TrackResults({
         )
       );
       setSavedId(logId);
+
+      const targetLog = logs.find((item) => item.id === logId);
+      if (targetLog && text) {
+        fetch('/api/push/coach-feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            athleteId: targetLog.athlete_id,
+            workoutTitle: targetLog.workout_title,
+            feedbackText: text,
+            hasAudio: false,
+          }),
+        }).catch(() => {});
+      }
     } finally {
       setSavingId(null);
     }
@@ -99,6 +113,19 @@ export default function TrackResults({
         )
       );
       setSavedId(logId);
+
+      const targetLog = logs.find((item) => item.id === logId);
+      if (targetLog && audioUrl) {
+        fetch('/api/push/coach-feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            athleteId: targetLog.athlete_id,
+            workoutTitle: targetLog.workout_title,
+            hasAudio: true,
+          }),
+        }).catch(() => {});
+      }
     }
   }
 

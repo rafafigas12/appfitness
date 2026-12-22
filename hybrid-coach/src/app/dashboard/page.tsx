@@ -5,6 +5,7 @@ import LogoutButton from '@/components/LogoutButton';
 import PushNotificationToggle from '@/components/PushNotificationToggle';
 import TracksManager, { type Track } from '@/components/coach/TracksManager';
 import FatigueRadar from '@/components/coach/FatigueRadar';
+import CoachReviewInbox from '@/components/coach/CoachReviewInbox';
 import {
   analyzeFatigueRadar,
   type RadarCheckinInput,
@@ -134,6 +135,7 @@ export default async function CoachDashboard() {
 
       <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
         <FatigueRadar alerts={alerts} />
+        <CoachReviewInbox />
         <TracksManager
           initialTracks={(tracks as Track[]) ?? []}
           coachId={user.id}
