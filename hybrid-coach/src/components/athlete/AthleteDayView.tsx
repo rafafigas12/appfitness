@@ -24,6 +24,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  CloudOff,
   Disc,
   Dumbbell,
   History,
@@ -32,10 +33,12 @@ import {
   Save,
   ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Timer,
   Trash2,
   Trophy,
+  Wifi,
   X,
 } from 'lucide-react';
 import {
@@ -52,7 +55,17 @@ import PushNotificationToggle from '../PushNotificationToggle';
 import JoinByCodeModal from './JoinByCodeModal';
 import BlockLeaderboard from './BlockLeaderboard';
 import BlockScoreModal from './BlockScoreModal';
+import PrHistoryModal from './PrHistoryModal';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
+import {
+  clearWorkoutDraft,
+  getPendingWorkoutSyncs,
+  loadWorkoutDraft,
+  queuePendingWorkoutSync,
+  removePendingWorkoutSync,
+  saveWorkoutDraft,
+} from '@/lib/offline/workoutDrafts';
+import { detectNewPrs, type DetectedPr } from '@/lib/analytics/prDetector';
 
 export interface AthleteTrack {
   id: string;
@@ -251,6 +264,11 @@ export default function AthleteDayView({
 
   const [savingWorkoutId, setSavingWorkoutId] = useState<string | null>(null);
   const [savedWorkoutId, setSavedWorkoutId] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
+  const [draftRestoredIds, setDraftRestoredIds] = useState<string[]>([]);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [detectedPrs, setDetectedPrs] = useState<DetectedPr[]>([]);
+  const [updatingPrKey, setUpdatingPrKey] = useState<string | null>(null);
   const [scoreModal, setScoreModal] = useState<{
     workoutId: string;
     blockId: string;
@@ -258,6 +276,71 @@ export default function AthleteDayView({
     sort?: ParsedBlock['leaderboardSort'];
   } | null>(null);
   const [leaderboardRefreshKey, setLeaderboardRefreshKey] = useState(0);
+
+  // 1. Restaurar rascunhos guardados localmente para os treinos do dia
+  useEffect(() => {
+    const restored: string[] = [];
+    setBlockLogsByWorkout((prev) => {
+      const next = { ...prev };
+      for (const workout of workouts) {
+        const draft = loadWorkoutDraft<Record<string, BlockLogEntry>>(
+          workout.id
+        );
+        if (draft?.blocks) {
+          next[workout.id] = { ...next[workout.id], ...draft.blocks };
+          restored.push(workout.id);
+        }
+      }
+      return next;
+    });
+    setDraftRestoredIds(restored);
+    setPendingSyncCount(getPendingWorkoutSyncs().length);
+    setIsOffline(!navigator.onLine);
+  }, [workouts]);
+
+  // 2. Detetar perda/regresso de rede e sincronizar fila offline
+  useEffect(() => {
+    async function syncPending() {
+      const pending = getPendingWorkoutSyncs();
+      if (pending.length === 0) return;
+
+      const supabase = createClient();
+      for (const item of pending) {
+        const { error } = await supabase.from('workout_logs').upsert(
+          {
+            workout_id: item.workoutId,
+            athlete_id: item.athleteId,
+            results: item.results,
+            rpe: item.rpe,
+            completed_at: new Date().toISOString(),
+          },
+          { onConflict: 'workout_id,athlete_id' }
+        );
+        if (!error) {
+          removePendingWorkoutSync(item.workoutId);
+          clearWorkoutDraft(item.workoutId);
+        }
+      }
+      setPendingSyncCount(getPendingWorkoutSyncs().length);
+    }
+
+    function handleOnline() {
+      setIsOffline(false);
+      syncPending();
+    }
+    function handleOffline() {
+      setIsOffline(true);
+    }
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    if (navigator.onLine) syncPending();
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   const weekDays = useMemo(() => {
     return Array.from({ length: 7 }, (_, i) => {
@@ -309,12 +392,14 @@ export default function AthleteDayView({
         result: '',
         rpe: 7,
       };
+      const nextWorkoutBlocks = {
+        ...currentWorkoutBlocks,
+        [blockId]: { ...currentBlock, ...patch },
+      };
+      saveWorkoutDraft(workoutId, nextWorkoutBlocks);
       return {
         ...prev,
-        [workoutId]: {
-          ...currentWorkoutBlocks,
-          [blockId]: { ...currentBlock, ...patch },
-        },
+        [workoutId]: nextWorkoutBlocks,
       };
     });
   }
@@ -398,6 +483,59 @@ export default function AthleteDayView({
     }
   }
 
+  const benchmarksForPr = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const [k, v] of Object.entries(benchmarks)) {
+      map[k] = v;
+      if (k.endsWith('_1rm')) {
+        map[k.replace(/_1rm$/, '')] = v;
+      }
+    }
+    return map;
+  }, [benchmarks]);
+
+  async function handleAcceptPr(pr: DetectedPr) {
+    setUpdatingPrKey(pr.movementKey);
+    try {
+      const supabase = createClient();
+
+      await supabase.from('benchmark_history').insert({
+        athlete_id: athleteId,
+        movement_key: pr.movementKey,
+        movement_label: pr.movementLabel,
+        value: pr.newWeight,
+        unit: 'kg',
+        recorded_at: new Date().toISOString().slice(0, 10),
+        notes: 'PR detetado automaticamente no treino',
+      });
+
+      const matchedDef = BENCHMARK_LIST.find(
+        (b) =>
+          b.key === pr.movementKey || b.key === `${pr.movementKey}_1rm`
+      );
+      const metricKey = matchedDef?.key ?? pr.movementKey;
+
+      await supabase
+        .from('athlete_benchmarks')
+        .upsert(
+          {
+            athlete_id: athleteId,
+            metric_key: metricKey,
+            metric_value: pr.newWeight,
+          },
+          { onConflict: 'athlete_id,metric_key' }
+        );
+
+      setBenchmarks((prev) => ({ ...prev, [metricKey]: pr.newWeight }));
+      setBmInputs((prev) => ({ ...prev, [metricKey]: String(pr.newWeight) }));
+      setDetectedPrs((prev) =>
+        prev.filter((item) => item.movementKey !== pr.movementKey)
+      );
+    } finally {
+      setUpdatingPrKey(null);
+    }
+  }
+
   async function handleSaveLog(
     workoutId: string,
     overrideBlockLogs?: Record<string, BlockLogEntry>
@@ -405,29 +543,45 @@ export default function AthleteDayView({
     setSavingWorkoutId(workoutId);
     setSavedWorkoutId(null);
 
-    try {
-      const supabase = createClient();
-      const workout = workouts.find((w) => w.id === workoutId);
-      const workoutBlockLogs =
-        overrideBlockLogs ?? blockLogsByWorkout[workoutId] ?? {};
-      const rpeEligibleIds = new Set(
-        (workout?.blocks ?? [])
-          .filter((b) => !isWarmupOrCooldownBlock(b))
-          .map((b) => b.id)
-      );
-      const entries = Object.entries(workoutBlockLogs)
-        .filter(([blockId]) => rpeEligibleIds.size === 0 || rpeEligibleIds.has(blockId))
-        .map(([, entry]) => entry);
-      const doneEntries = entries.filter((e) => e.done);
-      const rpeSource = doneEntries.length > 0 ? doneEntries : entries;
-      const avgRpe =
-        rpeSource.length > 0
-          ? Math.round(
-              rpeSource.reduce((acc, item) => acc + item.rpe, 0) /
-                rpeSource.length
-            )
-          : null;
+    const workout = workouts.find((w) => w.id === workoutId);
+    const workoutBlockLogs =
+      overrideBlockLogs ?? blockLogsByWorkout[workoutId] ?? {};
+    const rpeEligibleIds = new Set(
+      (workout?.blocks ?? [])
+        .filter((b) => !isWarmupOrCooldownBlock(b))
+        .map((b) => b.id)
+    );
+    const entries = Object.entries(workoutBlockLogs)
+      .filter(
+        ([blockId]) =>
+          rpeEligibleIds.size === 0 || rpeEligibleIds.has(blockId)
+      )
+      .map(([, entry]) => entry);
+    const doneEntries = entries.filter((e) => e.done);
+    const rpeSource = doneEntries.length > 0 ? doneEntries : entries;
+    const avgRpe =
+      rpeSource.length > 0
+        ? Math.round(
+            rpeSource.reduce((acc, item) => acc + item.rpe, 0) /
+              rpeSource.length
+          )
+        : null;
 
+    try {
+      if (!navigator.onLine) {
+        queuePendingWorkoutSync({
+          workoutId,
+          athleteId,
+          results: { blocks: workoutBlockLogs },
+          rpe: avgRpe,
+          queuedAt: new Date().toISOString(),
+        });
+        setPendingSyncCount(getPendingWorkoutSyncs().length);
+        setSavedWorkoutId(workoutId);
+        return;
+      }
+
+      const supabase = createClient();
       const payload = {
         workout_id: workoutId,
         athlete_id: athleteId,
@@ -441,7 +595,30 @@ export default function AthleteDayView({
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        queuePendingWorkoutSync({
+          workoutId,
+          athleteId,
+          results: { blocks: workoutBlockLogs },
+          rpe: avgRpe,
+          queuedAt: new Date().toISOString(),
+        });
+        setPendingSyncCount(getPendingWorkoutSyncs().length);
+        setSavedWorkoutId(workoutId);
+        return;
+      }
+
+      clearWorkoutDraft(workoutId);
+      setDraftRestoredIds((prev) => prev.filter((id) => id !== workoutId));
+
+      const newPrs = detectNewPrs(
+        workout?.blocks ?? [],
+        workoutBlockLogs,
+        benchmarksForPr
+      );
+      if (newPrs.length > 0) {
+        setDetectedPrs(newPrs);
+      }
 
       setLogs((prev) => ({
         ...prev,
@@ -465,6 +642,16 @@ export default function AthleteDayView({
           combinedNotes,
         }),
       }).catch(() => {});
+    } catch {
+      queuePendingWorkoutSync({
+        workoutId,
+        athleteId,
+        results: { blocks: workoutBlockLogs },
+        rpe: avgRpe,
+        queuedAt: new Date().toISOString(),
+      });
+      setPendingSyncCount(getPendingWorkoutSyncs().length);
+      setSavedWorkoutId(workoutId);
     } finally {
       setSavingWorkoutId(null);
     }
@@ -558,6 +745,8 @@ export default function AthleteDayView({
 
           <JoinByCodeModal />
 
+          <PrHistoryModal athleteId={athleteId} />
+
           <Link
             href="/profile"
             className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:py-2"
@@ -600,6 +789,80 @@ export default function AthleteDayView({
           </button>
         </div>
       </div>
+
+      {/* Avisos de estado Offline / Sincronização e Novo PR */}
+      {(isOffline || pendingSyncCount > 0) && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+          <span className="flex items-center gap-2">
+            {isOffline ? (
+              <CloudOff className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Wifi className="h-4 w-4 text-emerald-400" />
+            )}
+            {isOffline
+              ? 'Modo offline ativo — os teus registos ficam guardados no telemóvel.'
+              : `${pendingSyncCount} treino(s) em fila para sincronizar.`}
+          </span>
+        </div>
+      )}
+
+      {draftRestoredIds.length > 0 && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-sky-200">
+          <span>Rascunho local recuperado automaticamente.</span>
+        </div>
+      )}
+
+      {detectedPrs.length > 0 && (
+        <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+            <Sparkles className="h-4 w-4" />
+            Novo PR detetado neste treino!
+          </p>
+          {detectedPrs.map((pr) => (
+            <div
+              key={pr.movementKey}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-xs"
+            >
+              <div>
+                <span className="font-semibold text-zinc-100">
+                  {pr.movementLabel}:{' '}
+                </span>
+                <span className="font-mono font-bold text-emerald-400">
+                  {pr.newWeight} kg
+                </span>
+                {pr.previousWeight && (
+                  <span className="ml-1.5 text-[11px] text-zinc-400">
+                    (anterior: {pr.previousWeight} kg)
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={updatingPrKey === pr.movementKey}
+                  onClick={() => handleAcceptPr(pr)}
+                  className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  {updatingPrKey === pr.movementKey
+                    ? 'A atualizar...'
+                    : 'Atualizar 1RM'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDetectedPrs((prev) =>
+                      prev.filter((p) => p.movementKey !== pr.movementKey)
+                    )
+                  }
+                  className="text-[11px] text-zinc-400 hover:text-zinc-200"
+                >
+                  Ignorar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Painel de Benchmarks */}
       {showBenchmarks && (
