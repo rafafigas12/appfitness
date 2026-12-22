@@ -7,6 +7,7 @@ import type { ParsedBlock } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import { getInitials } from '@/lib/profile/profileHelpers';
 import {
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -35,6 +36,7 @@ interface InboxLogItem {
   results: {
     blocks?: Record<string, BlockLogEntry>;
     summary?: string;
+    coachReviewed?: boolean;
   };
   rpe: number | null;
   athleteNotes: string | null;
@@ -51,17 +53,21 @@ function hasAnyVideo(item: InboxLogItem): boolean {
 
 function isUnreviewed(item: InboxLogItem): boolean {
   return (
-    !item.coachFeedbackText?.trim() && !item.coachFeedbackAudioUrl?.trim()
+    !item.results?.coachReviewed &&
+    !item.coachFeedbackText?.trim() &&
+    !item.coachFeedbackAudioUrl?.trim()
   );
 }
 
 export default function CoachReviewInbox() {
   const [items, setItems] = useState<InboxLogItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [minimized, setMinimized] = useState(false);
   const [filter, setFilter] = useState<InboxFilter>('unreviewed');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [togglingReviewId, setTogglingReviewId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
 
   // Gravação de voz rápida
@@ -328,6 +334,33 @@ export default function CoachReviewInbox() {
     }
   }
 
+  async function handleToggleReviewed(item: InboxLogItem) {
+    const nextReviewed = isUnreviewed(item);
+    const updatedResults = {
+      ...item.results,
+      coachReviewed: nextReviewed,
+    };
+
+    setTogglingReviewId(item.id);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('workout_logs')
+        .update({ results: updatedResults })
+        .eq('id', item.id);
+
+      if (!error) {
+        setItems((prev) =>
+          prev.map((x) =>
+            x.id === item.id ? { ...x, results: updatedResults } : x
+          )
+        );
+      }
+    } finally {
+      setTogglingReviewId(null);
+    }
+  }
+
   async function removeAudio(item: InboxLogItem) {
     const supabase = createClient();
     const { error } = await supabase
@@ -352,9 +385,16 @@ export default function CoachReviewInbox() {
             <Inbox className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
-              Inbox de Revisão de Treinos
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Inbox de Revisão de Treinos
+              </h2>
+              {counts.unreviewed > 0 && (
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  {counts.unreviewed} por rever
+                </span>
+              )}
+            </div>
             <p className="text-xs text-zinc-500">
               Últimos treinos registados em todas as tuas programações
             </p>
@@ -362,68 +402,124 @@ export default function CoachReviewInbox() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {!minimized && (
+            <>
+              <button
+                type="button"
+                onClick={() => setFilter('unreviewed')}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                  filter === 'unreviewed'
+                    ? 'border border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
+                    : 'border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                Por rever ({counts.unreviewed})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilter('with_video')}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                  filter === 'with_video'
+                    ? 'border border-sky-500/40 bg-sky-500/20 text-sky-300'
+                    : 'border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <Video className="h-3 w-3" />
+                Com vídeo ({counts.withVideo})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilter('all')}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                  filter === 'all'
+                    ? 'border border-zinc-700 bg-zinc-800 text-zinc-100'
+                    : 'border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                Todos ({counts.all})
+              </button>
+            </>
+          )}
+
           <button
             type="button"
-            onClick={() => setFilter('unreviewed')}
-            className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-              filter === 'unreviewed'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-            }`}
+            onClick={() => setMinimized((prev) => !prev)}
+            className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
+            aria-label={minimized ? 'Expandir inbox' : 'Minimizar inbox'}
           >
-            Por rever ({counts.unreviewed})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter('with_video')}
-            className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-              filter === 'with_video'
-                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
-                : 'border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Video className="h-3 w-3" />
-            Com vídeo ({counts.withVideo})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter('all')}
-            className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-              filter === 'all'
-                ? 'bg-zinc-800 text-zinc-100 border border-zinc-700'
-                : 'border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Todos ({counts.all})
+            {minimized ? (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" />
+                Expandir
+              </>
+            ) : (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" />
+                Minimizar
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      {loading ? (
-        <p className="py-6 text-center text-xs text-zinc-500">
-          A carregar registos recentes...
-        </p>
-      ) : filteredItems.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500">
-          {filter === 'unreviewed'
-            ? 'Tudo revisto! Não há treinos pendentes de feedback.'
-            : 'Nenhum registo encontrado para este filtro.'}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredItems.map((item) => {
-            const expanded = expandedId === item.id;
-            const videoBadge = hasAnyVideo(item);
-            const reviewed = !isUnreviewed(item);
+      {!minimized && (
+        <>
+          {loading ? (
+            <p className="py-6 text-center text-xs text-zinc-500">
+              A carregar registos recentes...
+            </p>
+          ) : filteredItems.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500">
+              {filter === 'unreviewed'
+                ? 'Tudo revisto! Não há treinos pendentes de feedback.'
+                : 'Nenhum registo encontrado para este filtro.'}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredItems.map((item) => {
+                const expanded = expandedId === item.id;
+                const videoBadge = hasAnyVideo(item);
+                const reviewed = !isUnreviewed(item);
+                const hasFeedback = Boolean(
+                  item.coachFeedbackText?.trim() ||
+                    item.coachFeedbackAudioUrl?.trim()
+                );
 
-            return (
-              <div
-                key={item.id}
-                className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 transition hover:border-zinc-700"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {item.athleteAvatarUrl ? (
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 transition hover:border-zinc-700"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleReviewed(item)}
+                          disabled={
+                            togglingReviewId === item.id || hasFeedback
+                          }
+                          title={
+                            hasFeedback
+                              ? 'Já tem feedback enviado'
+                              : reviewed
+                              ? 'Desmarcar como revisto'
+                              : 'Marcar como revisto'
+                          }
+                          aria-label={
+                            reviewed
+                              ? 'Desmarcar treino como revisto'
+                              : 'Marcar treino como revisto'
+                          }
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition ${
+                            reviewed
+                              ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
+                              : 'border-zinc-700 bg-zinc-900 text-transparent hover:border-emerald-500/70'
+                          } disabled:cursor-default disabled:opacity-70`}
+                        >
+                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        </button>
+
+                        {item.athleteAvatarUrl ? (
                       <img
                         src={item.athleteAvatarUrl}
                         alt={item.athleteName}
@@ -640,10 +736,12 @@ export default function CoachReviewInbox() {
                     </div>
                   </div>
                 )}
-              </div>
-            );
-          })}
-        </div>
+                </div>
+              );
+              })}
+            </div>
+          )}
+        </>
       )}
     </section>
   );
