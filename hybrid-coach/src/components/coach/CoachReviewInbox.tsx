@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import type { ParsedBlock } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import { getInitials } from '@/lib/profile/profileHelpers';
+import TechnicalVideoPlayer from './TechnicalVideoPlayer';
 import {
   Check,
   CheckCircle2,
@@ -640,13 +641,12 @@ export default function CoachReviewInbox() {
                             )}
 
                             {entry.videoUrl && (
-                              <video
-                                controls
-                                playsInline
-                                preload="metadata"
-                                src={entry.videoUrl}
-                                className="mt-2 max-h-48 w-full rounded-lg bg-black"
-                              />
+                              <div className="mt-2">
+                                <TechnicalVideoPlayer
+                                  src={entry.videoUrl}
+                                  maxHeightClass="max-h-48"
+                                />
+                              </div>
                             )}
 
                             {entry.imageUrl && (

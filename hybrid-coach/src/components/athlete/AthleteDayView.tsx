@@ -56,6 +56,7 @@ import JoinByCodeModal from './JoinByCodeModal';
 import BlockLeaderboard from './BlockLeaderboard';
 import BlockScoreModal from './BlockScoreModal';
 import PrHistoryModal from './PrHistoryModal';
+import RaceCountdownBanner from './RaceCountdownBanner';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 import {
   clearWorkoutDraft,
@@ -1037,6 +1038,9 @@ export default function AthleteDayView({
           );
         })}
       </div>
+
+      {/* Contagem decrescente para a próxima prova */}
+      <RaceCountdownBanner athleteId={athleteId} />
 
       {/* Check-in de Prontidão do dia selecionado */}
       <ReadinessCard

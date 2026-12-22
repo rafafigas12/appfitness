@@ -8,6 +8,7 @@ import {
 } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import VoiceRecorder from './VoiceRecorder';
+import TechnicalVideoPlayer from './TechnicalVideoPlayer';
 import {
   CheckCircle2,
   Circle,
@@ -255,12 +256,9 @@ export default function TrackResults({
                               <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
                                 Vídeo técnico
                               </span>
-                              <video
-                                controls
-                                playsInline
-                                preload="metadata"
+                              <TechnicalVideoPlayer
                                 src={entry.videoUrl}
-                                className="max-h-60 w-full rounded-lg bg-black"
+                                maxHeightClass="max-h-60"
                               />
                             </div>
                           )}

@@ -9,6 +9,8 @@ import { calcReadinessPct } from '@/lib/analytics/fatigueRadar';
 import type { ParsedBlock } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import AthleteTagsEditor from '@/components/coach/AthleteTagsEditor';
+import TechnicalVideoPlayer from '@/components/coach/TechnicalVideoPlayer';
+import RaceCountdownBanner from '@/components/athlete/RaceCountdownBanner';
 import {
   calcAgeFromBirthDate,
   getInitials,
@@ -236,6 +238,9 @@ export default async function AthleteXRayPage({
             </section>
           );
         })()}
+
+        {/* Provas Alvo do Atleta */}
+        <RaceCountdownBanner athleteId={athleteId} compact />
 
         {/* KPIs Rápidos */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -526,13 +531,12 @@ export default async function AthleteXRayPage({
                               </p>
                             )}
                             {entry?.videoUrl && (
-                              <video
-                                controls
-                                playsInline
-                                preload="metadata"
-                                src={entry.videoUrl}
-                                className="mt-2 max-h-52 w-full rounded-lg bg-black"
-                              />
+                              <div className="mt-2">
+                                <TechnicalVideoPlayer
+                                  src={entry.videoUrl}
+                                  maxHeightClass="max-h-52"
+                                />
+                              </div>
                             )}
                             {entry?.imageUrl && (
                               <a
