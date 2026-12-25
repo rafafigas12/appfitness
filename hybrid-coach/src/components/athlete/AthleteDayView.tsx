@@ -57,6 +57,8 @@ import BlockLeaderboard from './BlockLeaderboard';
 import BlockScoreModal from './BlockScoreModal';
 import PrHistoryModal from './PrHistoryModal';
 import RaceCountdownBanner from './RaceCountdownBanner';
+import GpxRunImporter from './GpxRunImporter';
+import type { ParsedRunMetrics } from '@/lib/analytics/gpxParser';
 import { ADAPTATION_TAGS, getTagLabel } from '@/lib/substitutions/tags';
 import {
   clearWorkoutDraft,
@@ -95,6 +97,17 @@ export interface BlockLogEntry {
   sets?: SetLogEntry[];
   videoUrl?: string;
   imageUrl?: string;
+  runMetrics?: ParsedRunMetrics;
+}
+
+function isRunningOrEnduranceBlock(block: {
+  type?: string;
+  title?: string;
+  rawText?: string;
+}) {
+  return /\b(run|running|corrida|correr|km|5k|10k|zone\s*2|z2|endurance|hyrox)\b/i.test(
+    `${block.type ?? ''} ${block.title ?? ''} ${block.rawText ?? ''}`
+  );
 }
 
 export interface WorkoutLogRecord {
@@ -1579,6 +1592,34 @@ export default function AthleteDayView({
                                           placeholder="Ex: Cargas usadas, rondas/tempo, sensações..."
                                           className="w-full rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 text-xs text-zinc-100 outline-none focus:border-emerald-500"
                                         />
+                                        {(isRunningOrEnduranceBlock(block) ||
+                                          entry.runMetrics) && (
+                                          <div className="mt-2">
+                                            <GpxRunImporter
+                                              value={entry.runMetrics ?? null}
+                                              onImported={(metrics) =>
+                                                updateBlockLog(
+                                                  workout.id,
+                                                  block.id,
+                                                  {
+                                                    runMetrics: metrics,
+                                                    result: metrics.summaryText,
+                                                    done: true,
+                                                  }
+                                                )
+                                              }
+                                              onRemove={() =>
+                                                updateBlockLog(
+                                                  workout.id,
+                                                  block.id,
+                                                  {
+                                                    runMetrics: undefined,
+                                                  }
+                                                )
+                                              }
+                                            />
+                                          </div>
+                                        )}
                                       </div>
 
                                       {!isWarmupOrCooldownBlock(block) && (

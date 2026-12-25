@@ -9,6 +9,7 @@ import {
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import VoiceRecorder from './VoiceRecorder';
 import TechnicalVideoPlayer from './TechnicalVideoPlayer';
+import RunMetricsSummary from '@/components/athlete/RunMetricsSummary';
 import {
   CheckCircle2,
   Circle,
@@ -250,6 +251,12 @@ export default function TrackResults({
                               ? entry.result
                               : 'Sem observações registadas.'}
                           </p>
+
+                          {entry?.runMetrics && (
+                            <div className="mt-3">
+                              <RunMetricsSummary metrics={entry.runMetrics} />
+                            </div>
+                          )}
 
                           {entry?.videoUrl && (
                             <div className="mt-3 space-y-1.5">

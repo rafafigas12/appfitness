@@ -7,6 +7,7 @@ import type { ParsedBlock } from '@/lib/parser/wodParser';
 import type { BlockLogEntry } from '@/components/athlete/AthleteDayView';
 import { getInitials } from '@/lib/profile/profileHelpers';
 import TechnicalVideoPlayer from './TechnicalVideoPlayer';
+import RunMetricsSummary from '@/components/athlete/RunMetricsSummary';
 import {
   Check,
   CheckCircle2,
@@ -638,6 +639,12 @@ export default function CoachReviewInbox() {
                               <p className="mt-1.5 whitespace-pre-wrap text-zinc-300">
                                 {entry.result}
                               </p>
+                            )}
+
+                            {entry.runMetrics && (
+                              <div className="mt-2">
+                                <RunMetricsSummary metrics={entry.runMetrics} />
+                              </div>
                             )}
 
                             {entry.videoUrl && (
