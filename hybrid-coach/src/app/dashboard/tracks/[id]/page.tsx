@@ -149,6 +149,12 @@ export default async function TrackDetailPage({
               <h1 className="truncate text-lg font-bold">{track.name}</h1>
             </div>
           </div>
+          <Link
+            href={`/dashboard/tracks/${track.id}/mesocycle`}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+          >
+            Mesociclo (4–8 sem)
+          </Link>
         </div>
       </header>
 
