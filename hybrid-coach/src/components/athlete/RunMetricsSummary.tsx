@@ -19,6 +19,7 @@ export default function RunMetricsSummary({
 }: {
   metrics: ParsedRunMetrics;
 }) {
+  const hasDistance = metrics.distanceKm > 0;
   const hasHr = metrics.avgHr !== null;
   const hasZones =
     hasHr && metrics.hrZones.some((z) => z.percent > 0);
@@ -36,55 +37,89 @@ export default function RunMetricsSummary({
       </div>
 
       {/* KPIs principais */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
-          <p className="text-[10px] text-zinc-500">Distância</p>
-          <p className="font-mono text-xs font-bold text-zinc-100">
-            {metrics.distanceKm.toFixed(2)} km
-          </p>
-        </div>
+      {hasDistance ? (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
+            <p className="text-[10px] text-zinc-500">Distância</p>
+            <p className="font-mono text-xs font-bold text-zinc-100">
+              {metrics.distanceKm.toFixed(2)} km
+            </p>
+          </div>
 
-        <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
-          <p className="flex items-center gap-1 text-[10px] text-zinc-500">
-            <Timer className="h-2.5 w-2.5" />
-            Tempo
-          </p>
-          <p className="font-mono text-xs font-bold text-zinc-100">
-            {formatDuration(metrics.movingTimeSec)}
-          </p>
-        </div>
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
+            <p className="flex items-center gap-1 text-[10px] text-zinc-500">
+              <Timer className="h-2.5 w-2.5" />
+              Tempo
+            </p>
+            <p className="font-mono text-xs font-bold text-zinc-100">
+              {formatDuration(metrics.movingTimeSec)}
+            </p>
+          </div>
 
-        <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
-          <p className="flex items-center gap-1 text-[10px] text-zinc-500">
-            <Flame className="h-2.5 w-2.5 text-amber-400" />
-            Pace Médio
-          </p>
-          <p className="font-mono text-xs font-bold text-emerald-300">
-            {metrics.avgPaceFormatted}
-          </p>
-        </div>
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
+            <p className="flex items-center gap-1 text-[10px] text-zinc-500">
+              <Flame className="h-2.5 w-2.5 text-amber-400" />
+              Pace Médio
+            </p>
+            <p className="font-mono text-xs font-bold text-emerald-300">
+              {metrics.avgPaceFormatted}
+            </p>
+          </div>
 
-        <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
-          <p className="flex items-center gap-1 text-[10px] text-zinc-500">
-            {hasHr ? (
-              <>
-                <Heart className="h-2.5 w-2.5 text-rose-400" />
-                FC Méd / Máx
-              </>
-            ) : (
-              <>
-                <Mountain className="h-2.5 w-2.5 text-sky-400" />
-                Elevação D+
-              </>
-            )}
-          </p>
-          <p className="font-mono text-xs font-bold text-zinc-100">
-            {hasHr
-              ? `${metrics.avgHr} / ${metrics.maxHr ?? '-'} bpm`
-              : `+${metrics.elevationGainM} m`}
-          </p>
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
+            <p className="flex items-center gap-1 text-[10px] text-zinc-500">
+              {hasHr ? (
+                <>
+                  <Heart className="h-2.5 w-2.5 text-rose-400" />
+                  FC Méd / Máx
+                </>
+              ) : (
+                <>
+                  <Mountain className="h-2.5 w-2.5 text-sky-400" />
+                  Elevação D+
+                </>
+              )}
+            </p>
+            <p className="font-mono text-xs font-bold text-zinc-100">
+              {hasHr
+                ? `${metrics.avgHr} / ${metrics.maxHr ?? '-'} bpm`
+                : `+${metrics.elevationGainM} m`}
+            </p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
+            <p className="flex items-center gap-1 text-[10px] text-zinc-500">
+              <Timer className="h-2.5 w-2.5" />
+              Duração
+            </p>
+            <p className="font-mono text-xs font-bold text-zinc-100">
+              {formatDuration(metrics.movingTimeSec)}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
+            <p className="flex items-center gap-1 text-[10px] text-zinc-500">
+              <Heart className="h-2.5 w-2.5 text-rose-400" />
+              FC Média
+            </p>
+            <p className="font-mono text-xs font-bold text-rose-300">
+              {metrics.avgHr ? `${metrics.avgHr} bpm` : '—'}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5">
+            <p className="flex items-center gap-1 text-[10px] text-zinc-500">
+              <Flame className="h-2.5 w-2.5 text-amber-400" />
+              FC Máxima
+            </p>
+            <p className="font-mono text-xs font-bold text-amber-300">
+              {metrics.maxHr ? `${metrics.maxHr} bpm` : '—'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Barra de Zonas de FC (se o GPX trouxer dados de banda/relógio) */}
       {hasZones && (

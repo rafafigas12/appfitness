@@ -100,12 +100,13 @@ export interface BlockLogEntry {
   runMetrics?: ParsedRunMetrics;
 }
 
-function isRunningOrEnduranceBlock(block: {
+function supportsTelemetryImport(block: {
   type?: string;
   title?: string;
   rawText?: string;
 }) {
-  return /\b(run|running|corrida|correr|km|5k|10k|zone\s*2|z2|endurance|hyrox)\b/i.test(
+  if (block.type === 'metcon' || block.type === 'endurance') return true;
+  return /\b(run|running|corrida|correr|km|5k|10k|zone\s*2|z2|endurance|hyrox|amrap|emom|for\s*time)\b/i.test(
     `${block.type ?? ''} ${block.title ?? ''} ${block.rawText ?? ''}`
   );
 }
@@ -1592,7 +1593,7 @@ export default function AthleteDayView({
                                           placeholder="Ex: Cargas usadas, rondas/tempo, sensações..."
                                           className="w-full rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 text-xs text-zinc-100 outline-none focus:border-emerald-500"
                                         />
-                                        {(isRunningOrEnduranceBlock(block) ||
+                                        {(supportsTelemetryImport(block) ||
                                           entry.runMetrics) && (
                                           <div className="mt-2">
                                             <GpxRunImporter
@@ -1603,7 +1604,13 @@ export default function AthleteDayView({
                                                   block.id,
                                                   {
                                                     runMetrics: metrics,
-                                                    result: metrics.summaryText,
+                                                    ...(metrics.distanceKm > 0 &&
+                                                    !entry.result?.trim()
+                                                      ? {
+                                                          result:
+                                                            metrics.summaryText,
+                                                        }
+                                                      : {}),
                                                     done: true,
                                                   }
                                                 )

@@ -113,12 +113,12 @@ export function buildMetricsFromIntervals(
       totalHrSec > 0 ? Math.round((zoneSeconds[z] / totalHrSec) * 100) : 0,
   }));
 
-  const parts = [
-    `${distanceKm.toFixed(2)} km`,
-    formatDuration(movingTimeSec),
-    avgPaceFormatted,
-  ];
+  const parts: string[] = [];
+  if (distanceKm > 0) parts.push(`${distanceKm.toFixed(2)} km`);
+  parts.push(formatDuration(movingTimeSec));
+  if (distanceKm > 0) parts.push(avgPaceFormatted);
   if (avgHr !== null) parts.push(`FC méd. ${avgHr} bpm`);
+  if (maxHr !== null && distanceKm === 0) parts.push(`Máx. ${maxHr} bpm`);
   if (elevationGainM >= 10) parts.push(`D+ ${elevationGainM}m`);
 
   return {
