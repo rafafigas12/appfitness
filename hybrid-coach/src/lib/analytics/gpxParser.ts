@@ -7,6 +7,7 @@ export interface HrZoneBucket {
 
 export interface ParsedRunMetrics {
   name: string;
+  source?: 'gpx' | 'manual';
   distanceKm: number;
   movingTimeSec: number;
   elapsedTimeSec: number;
@@ -230,6 +231,7 @@ export function parseGpxXml(
 
   return {
     name,
+    source: 'gpx',
     distanceKm,
     movingTimeSec: Math.round(effectiveTimeSec),
     elapsedTimeSec: Math.round(elapsedTimeSec),
@@ -240,6 +242,77 @@ export function parseGpxXml(
     maxHr,
     hrMaxUsed: hrMax,
     hrZones,
+    summaryText: parts.join(' • '),
+  };
+}
+
+export function parseDurationInput(raw: string): number | null {
+  const clean = raw.trim();
+  if (!clean) return null;
+
+  if (/^\d+(?:[.,]\d+)?$/.test(clean)) {
+    const mins = parseFloat(clean.replace(',', '.'));
+    return !Number.isNaN(mins) && mins > 0 ? Math.round(mins * 60) : null;
+  }
+
+  const parts = clean.split(':').map((p) => Number(p.trim()));
+  if (parts.some((n) => Number.isNaN(n) || n < 0)) return null;
+
+  if (parts.length === 2) {
+    const [m, s] = parts;
+    const total = m * 60 + s;
+    return total > 0 ? total : null;
+  }
+  if (parts.length === 3) {
+    const [h, m, s] = parts;
+    const total = h * 3600 + m * 60 + s;
+    return total > 0 ? total : null;
+  }
+  return null;
+}
+
+export function buildManualRunMetrics(input: {
+  distanceKm: number;
+  durationSec: number;
+  avgHr?: number | null;
+  elevationGainM?: number | null;
+  name?: string;
+}): ParsedRunMetrics {
+  const distanceKm = Math.round(input.distanceKm * 100) / 100;
+  const movingTimeSec = Math.round(input.durationSec);
+  const avgPaceSecPerKm =
+    distanceKm > 0 && movingTimeSec > 0 ? movingTimeSec / distanceKm : 0;
+  const avgPaceFormatted = formatPace(avgPaceSecPerKm);
+  const avgHr =
+    input.avgHr && input.avgHr > 30 && input.avgHr < 240
+      ? Math.round(input.avgHr)
+      : null;
+  const elevationGainM =
+    input.elevationGainM && input.elevationGainM > 0
+      ? Math.round(input.elevationGainM)
+      : 0;
+
+  const parts = [
+    `${distanceKm.toFixed(2)} km`,
+    formatDuration(movingTimeSec),
+    avgPaceFormatted,
+  ];
+  if (avgHr !== null) parts.push(`FC méd. ${avgHr} bpm`);
+  if (elevationGainM >= 10) parts.push(`D+ ${elevationGainM}m`);
+
+  return {
+    name: input.name?.trim() || 'Corrida Registada',
+    source: 'manual',
+    distanceKm,
+    movingTimeSec,
+    elapsedTimeSec: movingTimeSec,
+    avgPaceSecPerKm: Math.round(avgPaceSecPerKm),
+    avgPaceFormatted,
+    elevationGainM,
+    avgHr,
+    maxHr: null,
+    hrMaxUsed: 195,
+    hrZones: [],
     summaryText: parts.join(' • '),
   };
 }

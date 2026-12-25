@@ -31,7 +31,7 @@ export default function RunMetricsSummary({
           {metrics.name}
         </span>
         <span className="rounded-md bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
-          GPX
+          {metrics.source === 'manual' ? 'Manual' : 'GPX'}
         </span>
       </div>
 
