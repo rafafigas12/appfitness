@@ -113,14 +113,14 @@ export default async function CoachDashboard() {
   return (
     <main className="min-h-dvh bg-zinc-950 text-zinc-100 safe-bottom">
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 sm:flex-nowrap sm:gap-3 sm:px-6">
           <div className="min-w-0">
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
               HybridCoach
             </span>
             <h1 className="truncate text-lg font-bold">Olá, {displayName}</h1>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
             <Link
               href="/profile"
               className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40"

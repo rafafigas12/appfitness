@@ -35,6 +35,11 @@ export default function BlockLeaderboard({
   const [loading, setLoading] = useState(false);
   const [entries, setEntries] = useState<RankedLeaderboardEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [bumpsByAthlete, setBumpsByAthlete] = useState<
+    Record<string, { count: number; bumpedByMe: boolean }>
+  >({});
+  const [togglingBumpId, setTogglingBumpId] = useState<string | null>(null);
 
   useEffect(() => {
     if (refreshKey > 0 && open) {
@@ -50,13 +55,22 @@ export default function BlockLeaderboard({
     setError(null);
     const supabase = createClient();
 
-    const { data, error: rpcError } = await supabase.rpc(
-      'get_block_leaderboard',
-      {
-        p_workout_id: workoutId,
-        p_block_id: blockId,
-      }
-    );
+    const [{ data: authData }, { data, error: rpcError }, { data: bumpsData }] =
+      await Promise.all([
+        supabase.auth.getUser(),
+        supabase.rpc('get_block_leaderboard', {
+          p_workout_id: workoutId,
+          p_block_id: blockId,
+        }),
+        supabase
+          .from('leaderboard_fist_bumps')
+          .select('target_athlete_id, from_athlete_id')
+          .eq('workout_id', workoutId)
+          .eq('block_id', blockId),
+      ]);
+
+    const uid = authData.user?.id ?? null;
+    setCurrentUserId(uid);
 
     if (rpcError) {
       setError(`Erro: ${rpcError.message}`);
@@ -67,7 +81,74 @@ export default function BlockLeaderboard({
       );
       setEntries(ranked);
     }
+
+    if (Array.isArray(bumpsData)) {
+      const map: Record<string, { count: number; bumpedByMe: boolean }> = {};
+      for (const row of bumpsData as {
+        target_athlete_id: string;
+        from_athlete_id: string;
+      }[]) {
+        const prev = map[row.target_athlete_id] ?? {
+          count: 0,
+          bumpedByMe: false,
+        };
+        map[row.target_athlete_id] = {
+          count: prev.count + 1,
+          bumpedByMe:
+            prev.bumpedByMe || (uid !== null && row.from_athlete_id === uid),
+        };
+      }
+      setBumpsByAthlete(map);
+    }
+
     setLoading(false);
+  }
+
+  async function handleToggleFistBump(targetAthleteId: string) {
+    if (!currentUserId || togglingBumpId) return;
+
+    const current = bumpsByAthlete[targetAthleteId] ?? {
+      count: 0,
+      bumpedByMe: false,
+    };
+    const nextBumped = !current.bumpedByMe;
+    const optimistic = {
+      count: Math.max(0, current.count + (nextBumped ? 1 : -1)),
+      bumpedByMe: nextBumped,
+    };
+
+    setTogglingBumpId(targetAthleteId);
+    setBumpsByAthlete((prev) => ({
+      ...prev,
+      [targetAthleteId]: optimistic,
+    }));
+
+    try {
+      const supabase = createClient();
+      const { error: dbError } = nextBumped
+        ? await supabase.from('leaderboard_fist_bumps').insert({
+            workout_id: workoutId,
+            block_id: blockId,
+            target_athlete_id: targetAthleteId,
+            from_athlete_id: currentUserId,
+          })
+        : await supabase
+            .from('leaderboard_fist_bumps')
+            .delete()
+            .eq('workout_id', workoutId)
+            .eq('block_id', blockId)
+            .eq('target_athlete_id', targetAthleteId)
+            .eq('from_athlete_id', currentUserId);
+
+      if (dbError) {
+        setBumpsByAthlete((prev) => ({
+          ...prev,
+          [targetAthleteId]: current,
+        }));
+      }
+    } finally {
+      setTogglingBumpId(null);
+    }
   }
 
   async function handleToggle() {
@@ -140,10 +221,14 @@ export default function BlockLeaderboard({
             <div className="space-y-1.5">
               {entries?.map((entry) => {
                 const flag = getNationalityFlag(entry.nationality);
+                const bump = bumpsByAthlete[entry.athlete_id] ?? {
+                  count: 0,
+                  bumpedByMe: false,
+                };
                 return (
                   <div
                     key={entry.athlete_id}
-                    className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
                       entry.is_me
                         ? 'border-emerald-500/40 bg-emerald-500/10'
                         : 'border-zinc-800 bg-zinc-900/70'
@@ -181,9 +266,46 @@ export default function BlockLeaderboard({
                       </span>
                     </div>
 
-                    <span className="shrink-0 font-mono text-xs font-semibold text-zinc-200">
-                      {entry.displayScore}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-zinc-200">
+                        {entry.displayScore}
+                      </span>
+
+                      {entry.is_me ? (
+                        bump.count > 0 && (
+                          <span
+                            title="Fist bumps recebidos"
+                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300"
+                          >
+                            👊 {bump.count}
+                          </span>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFistBump(entry.athlete_id)}
+                          disabled={togglingBumpId === entry.athlete_id}
+                          title={
+                            bump.bumpedByMe
+                              ? 'Remover fist bump'
+                              : 'Dar fist bump'
+                          }
+                          aria-label={
+                            bump.bumpedByMe
+                              ? `Remover fist bump de ${entry.athlete_name}`
+                              : `Dar fist bump a ${entry.athlete_name}`
+                          }
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold transition active:scale-95 ${
+                            bump.bumpedByMe
+                              ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-amber-500/40 hover:text-amber-300'
+                          }`}
+                        >
+                          <span>👊</span>
+                          {bump.count > 0 && <span>{bump.count}</span>}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

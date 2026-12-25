@@ -700,7 +700,7 @@ export default function CoachReviewInbox() {
                             <audio
                               controls
                               src={item.coachFeedbackAudioUrl}
-                              className="h-8 flex-1"
+                              className="h-8 w-full min-w-0 flex-1"
                             />
                             <button
                               type="button"

@@ -110,7 +110,7 @@ export default async function AthleteToday() {
   return (
     <main className="min-h-dvh bg-zinc-950 text-zinc-100 safe-bottom">
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3.5">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="min-w-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
               Área do Atleta
@@ -123,7 +123,7 @@ export default async function AthleteToday() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl px-4 py-5">
+      <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6">
         <AthleteDayView
           athleteId={user.id}
           tracks={tracks}

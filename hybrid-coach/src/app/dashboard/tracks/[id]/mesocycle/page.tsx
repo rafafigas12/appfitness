@@ -32,7 +32,7 @@ export default async function TrackMesocyclePage({
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 px-4 py-8 text-zinc-100">
+    <main className="min-h-dvh bg-zinc-950 px-3 py-6 text-zinc-100 safe-top safe-bottom sm:px-4 sm:py-8">
       <MesocyclePlanner trackId={track.id} trackName={track.name} />
     </main>
   );

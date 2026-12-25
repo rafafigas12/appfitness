@@ -101,7 +101,7 @@ export default function TechnicalVideoPlayer({
             type="button"
             onClick={() => stepFrame(-1)}
             title="Recuar 1 frame"
-            className="flex items-center gap-0.5 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+            className="flex items-center gap-0.5 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-emerald-500/50 hover:text-emerald-300 sm:py-1"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             -1f
@@ -111,7 +111,7 @@ export default function TechnicalVideoPlayer({
             type="button"
             onClick={togglePlay}
             title={isPlaying ? 'Pausar' : 'Reproduzir'}
-            className="flex items-center justify-center rounded-md border border-zinc-700 bg-zinc-950 p-1 text-zinc-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+            className="flex items-center justify-center rounded-md border border-zinc-700 bg-zinc-950 p-1.5 text-zinc-200 transition hover:border-emerald-500/50 hover:text-emerald-300 sm:p-1"
           >
             {isPlaying ? (
               <Pause className="h-3.5 w-3.5" />
@@ -124,7 +124,7 @@ export default function TechnicalVideoPlayer({
             type="button"
             onClick={() => stepFrame(1)}
             title="Avançar 1 frame"
-            className="flex items-center gap-0.5 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
+            className="flex items-center gap-0.5 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-emerald-500/50 hover:text-emerald-300 sm:py-1"
           >
             +1f
             <ChevronRight className="h-3.5 w-3.5" />
@@ -134,7 +134,7 @@ export default function TechnicalVideoPlayer({
             type="button"
             onClick={() => setLoop((v) => !v)}
             title="Repetir em loop"
-            className={`ml-1 rounded-md border p-1 transition ${
+            className={`ml-1 rounded-md border p-1.5 transition sm:p-1 ${
               loop
                 ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
                 : 'border-zinc-800 bg-zinc-950 text-zinc-500 hover:text-zinc-300'
@@ -157,7 +157,7 @@ export default function TechnicalVideoPlayer({
               key={s}
               type="button"
               onClick={() => handleSpeedChange(s)}
-              className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold transition ${
+              className={`rounded-md px-2 py-1 font-mono text-[11px] font-semibold transition sm:py-0.5 ${
                 speed === s
                   ? 'bg-emerald-500 text-zinc-950'
                   : 'bg-zinc-950 text-zinc-400 hover:text-zinc-200'

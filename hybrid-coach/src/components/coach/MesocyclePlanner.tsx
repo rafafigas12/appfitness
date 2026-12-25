@@ -19,6 +19,7 @@ import {
 import {
   ArrowLeft,
   BarChart3,
+  Calendar,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
@@ -46,9 +47,10 @@ export default function MesocyclePlanner({
   const [loading, setLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Estado de Drag & Drop
+  // Estado de Drag & Drop e mover em touch (mobile/tablet)
   const [draggedWorkoutId, setDraggedWorkoutId] = useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
+  const [movingWorkoutId, setMovingWorkoutId] = useState<string | null>(null);
 
   const weeks = useMemo(
     () => buildWeekGrid(startMonday, weeksCount),
@@ -146,13 +148,9 @@ export default function MesocyclePlanner({
     }
   }
 
-  async function handleDropOnDate(targetDate: string) {
-    setDragOverDate(null);
-    if (!draggedWorkoutId) return;
-
-    const workout = workouts.find((w) => w.id === draggedWorkoutId);
-    setDraggedWorkoutId(null);
-    if (!workout || workout.scheduled_date === targetDate) return;
+  async function moveWorkoutToDate(workoutId: string, targetDate: string) {
+    const workout = workouts.find((w) => w.id === workoutId);
+    if (!workout || !targetDate || workout.scheduled_date === targetDate) return;
 
     const previousDate = workout.scheduled_date;
 
@@ -186,6 +184,14 @@ export default function MesocyclePlanner({
       );
       setTimeout(() => setStatusMessage(null), 2500);
     }
+  }
+
+  async function handleDropOnDate(targetDate: string) {
+    setDragOverDate(null);
+    if (!draggedWorkoutId) return;
+    const idToMove = draggedWorkoutId;
+    setDraggedWorkoutId(null);
+    await moveWorkoutToDate(idToMove, targetDate);
   }
 
   return (
@@ -293,7 +299,7 @@ export default function MesocyclePlanner({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
           {weeklyVolumes.map((vol, idx) => {
             const phase = phasesMap[vol.weekStart]?.phase ?? 'base';
             const phaseMeta = PHASE_META[phase];
@@ -355,7 +361,10 @@ export default function MesocyclePlanner({
       </section>
 
       {/* Grelha de Mesociclo com Drag-and-Drop */}
-      <section className="overflow-x-auto rounded-3xl border border-zinc-800 bg-zinc-900/50 p-4">
+      <section className="overflow-x-auto rounded-3xl border border-zinc-800 bg-zinc-900/50 p-3 sm:p-4">
+        <p className="mb-2 text-[11px] text-zinc-500 xl:hidden">
+          Desliza horizontalmente para ver todos os dias • Toca no ícone do calendário num treino para mudar a data.
+        </p>
         {loading ? (
           <p className="py-12 text-center text-xs text-zinc-500">
             A carregar mesociclo...
@@ -474,12 +483,42 @@ export default function MesocyclePlanner({
                                 title="Arrasta para mover para outro dia"
                                 className="cursor-grab space-y-1 rounded-lg border border-zinc-700/80 bg-zinc-950 p-1.5 active:cursor-grabbing hover:border-emerald-500/50"
                               >
-                                <div className="flex items-start gap-1">
-                                  <GripVertical className="mt-0.5 h-3 w-3 shrink-0 text-zinc-600" />
-                                  <p className="line-clamp-2 text-[11px] font-medium leading-tight text-zinc-100">
-                                    {w.title}
-                                  </p>
+                                <div className="flex items-start justify-between gap-1">
+                                  <div className="flex min-w-0 items-start gap-1">
+                                    <GripVertical className="mt-0.5 h-3 w-3 shrink-0 text-zinc-600" />
+                                    <p className="line-clamp-2 text-[11px] font-medium leading-tight text-zinc-100">
+                                      {w.title}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setMovingWorkoutId(
+                                        movingWorkoutId === w.id ? null : w.id
+                                      );
+                                    }}
+                                    title="Mudar data do treino"
+                                    aria-label="Mudar data do treino"
+                                    className="shrink-0 rounded p-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-emerald-300"
+                                  >
+                                    <Calendar className="h-3 w-3" />
+                                  </button>
                                 </div>
+                                {movingWorkoutId === w.id && (
+                                  <input
+                                    type="date"
+                                    defaultValue={w.scheduled_date}
+                                    onChange={(e) => {
+                                      const nextDate = e.target.value;
+                                      setMovingWorkoutId(null);
+                                      if (nextDate) {
+                                        moveWorkoutToDate(w.id, nextDate);
+                                      }
+                                    }}
+                                    className="w-full rounded border border-emerald-500/50 bg-zinc-900 px-1.5 py-1 text-[10px] text-zinc-100 outline-none"
+                                  />
+                                )}
                                 <div className="flex flex-wrap gap-1 pl-4 font-mono text-[9px]">
                                   {cats.strength > 0 && (
                                     <span className="rounded bg-emerald-500/15 px-1 text-emerald-300">

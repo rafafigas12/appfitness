@@ -245,11 +245,14 @@ export default function GpxRunImporter({
                   </label>
                   <input
                     type="text"
-                    inputMode="numeric"
+                    inputMode="text"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={timeInput}
                     onChange={(e) => setTimeInput(e.target.value)}
                     placeholder="Ex: 24:30"
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-zinc-100 outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-emerald-500 sm:py-1.5"
                   />
                 </div>
 
@@ -287,7 +290,7 @@ export default function GpxRunImporter({
                 <button
                   type="button"
                   onClick={handleQuickApply}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 sm:w-auto sm:py-1.5"
                 >
                   <Check className="h-3.5 w-3.5" />
                   Calcular Pace & Aplicar
