@@ -228,83 +228,93 @@ export default function BlockLeaderboard({
                 return (
                   <div
                     key={entry.athlete_id}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    className={`rounded-xl border px-3 py-2.5 text-xs ${
                       entry.is_me
                         ? 'border-emerald-500/40 bg-emerald-500/10'
                         : 'border-zinc-800 bg-zinc-900/70'
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="w-6 shrink-0 text-center font-mono text-xs font-bold text-amber-300">
-                        {medalBadge(entry.rank)}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span className="w-6 shrink-0 text-center font-mono text-xs font-bold text-amber-300">
+                          {medalBadge(entry.rank)}
+                        </span>
 
-                      {entry.avatar_url ? (
-                        <img
-                          src={entry.avatar_url}
-                          alt={entry.athlete_name}
-                          className="h-7 w-7 shrink-0 rounded-full border border-zinc-700 object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 text-[10px] font-semibold text-zinc-300">
-                          {getInitials(entry.athlete_name)}
+                        {entry.avatar_url ? (
+                          <img
+                            src={entry.avatar_url}
+                            alt={entry.athlete_name}
+                            className="h-7 w-7 shrink-0 rounded-full border border-zinc-700 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 text-[10px] font-semibold text-zinc-300">
+                            {getInitials(entry.athlete_name)}
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-medium text-zinc-100">
+                              {entry.athlete_name}
+                            </span>
+                            {flag && (
+                              <span
+                                className="shrink-0"
+                                title={entry.nationality ?? ''}
+                              >
+                                {flag}
+                              </span>
+                            )}
+                            {entry.is_me && (
+                              <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                Tu
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 break-words font-mono text-[11px] font-semibold text-zinc-300">
+                            {entry.displayScore}
+                          </p>
                         </div>
-                      )}
+                      </div>
 
-                      <span className="truncate font-medium text-zinc-100">
-                        {entry.athlete_name}
-                        {flag && (
-                          <span className="ml-1.5" title={entry.nationality ?? ''}>
-                            {flag}
-                          </span>
-                        )}
-                        {entry.is_me && (
-                          <span className="ml-1.5 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                            Tu
-                          </span>
-                        )}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-zinc-200">
-                        {entry.displayScore}
-                      </span>
-
-                      {entry.is_me ? (
-                        bump.count > 0 && (
-                          <span
-                            title="Fist bumps recebidos"
-                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300"
+                      <div className="shrink-0">
+                        {entry.is_me ? (
+                          bump.count > 0 && (
+                            <span
+                              title="Fist bumps recebidos"
+                              className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-amber-300"
+                            >
+                              👊 {bump.count}
+                            </span>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleToggleFistBump(entry.athlete_id)
+                            }
+                            disabled={togglingBumpId === entry.athlete_id}
+                            title={
+                              bump.bumpedByMe
+                                ? 'Remover fist bump'
+                                : 'Dar fist bump'
+                            }
+                            aria-label={
+                              bump.bumpedByMe
+                                ? `Remover fist bump de ${entry.athlete_name}`
+                                : `Dar fist bump a ${entry.athlete_name}`
+                            }
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold transition active:scale-95 ${
+                              bump.bumpedByMe
+                                ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                                : 'border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-amber-500/40 hover:text-amber-300'
+                            }`}
                           >
-                            👊 {bump.count}
-                          </span>
-                        )
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleFistBump(entry.athlete_id)}
-                          disabled={togglingBumpId === entry.athlete_id}
-                          title={
-                            bump.bumpedByMe
-                              ? 'Remover fist bump'
-                              : 'Dar fist bump'
-                          }
-                          aria-label={
-                            bump.bumpedByMe
-                              ? `Remover fist bump de ${entry.athlete_name}`
-                              : `Dar fist bump a ${entry.athlete_name}`
-                          }
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold transition active:scale-95 ${
-                            bump.bumpedByMe
-                              ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                              : 'border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-amber-500/40 hover:text-amber-300'
-                          }`}
-                        >
-                          <span>👊</span>
-                          {bump.count > 0 && <span>{bump.count}</span>}
-                        </button>
-                      )}
+                            <span>👊</span>
+                            {bump.count > 0 && <span>{bump.count}</span>}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
