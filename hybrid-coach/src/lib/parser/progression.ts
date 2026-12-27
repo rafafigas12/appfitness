@@ -37,13 +37,14 @@ export function applyProgressionToBlocks(
     if (!original) return block;
     return {
       ...block,
+      type: original.type,
       demoVideos: original.demoVideos,
       leaderboardEnabled: original.leaderboardEnabled,
       leaderboardSort: original.leaderboardSort,
       strengthPrescription:
         original.type === 'strength'
           ? original.strengthPrescription
-          : block.strengthPrescription,
+          : undefined,
     };
   });
 }

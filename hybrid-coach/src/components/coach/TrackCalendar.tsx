@@ -113,6 +113,15 @@ export default function TrackCalendar({
   );
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [typeOverrides, setTypeOverrides] = useState<
+    Record<string, BlockType>
+  >(() => {
+    const initial: Record<string, BlockType> = {};
+    for (const b of selectedWorkout?.blocks ?? []) {
+      initial[b.id] = b.type;
+    }
+    return initial;
+  });
   const [strengthOverrides, setStrengthOverrides] = useState<
     Record<string, StrengthPrescription>
   >(() => {
@@ -156,21 +165,33 @@ export default function TrackCalendar({
 
   const parsedBlocks = useMemo(() => {
     return parseWorkoutText(rawText).map((block) => {
+      const resolvedType: BlockType = typeOverrides[block.id] ?? block.type;
       const strengthOverride =
-        block.type === 'strength' ? strengthOverrides[block.id] : undefined;
+        resolvedType === 'strength' ? strengthOverrides[block.id] : undefined;
       const demoVideos = videoOverrides[block.id];
       const lb = leaderboardOverrides[block.id];
 
       return {
         ...block,
-        ...(strengthOverride ? { strengthPrescription: strengthOverride } : {}),
+        type: resolvedType,
+        ...(resolvedType === 'strength' && strengthOverride
+          ? { strengthPrescription: strengthOverride }
+          : resolvedType !== 'strength'
+          ? { strengthPrescription: undefined }
+          : {}),
         ...(demoVideos && demoVideos.length > 0 ? { demoVideos } : {}),
         ...(lb?.enabled
           ? { leaderboardEnabled: true, leaderboardSort: lb.sort }
           : { leaderboardEnabled: false }),
       };
     });
-  }, [rawText, strengthOverrides, videoOverrides, leaderboardOverrides]);
+  }, [
+    rawText,
+    typeOverrides,
+    strengthOverrides,
+    videoOverrides,
+    leaderboardOverrides,
+  ]);
 
   function updateStrengthConfig(
     block: ParsedBlock,
@@ -214,6 +235,12 @@ export default function TrackCalendar({
       setRawText('');
       setCoachNotes('');
     }
+    const nextTypes: Record<string, BlockType> = {};
+    for (const b of existing?.blocks ?? []) {
+      nextTypes[b.id] = b.type;
+    }
+    setTypeOverrides(nextTypes);
+
     const nextOverrides: Record<string, StrengthPrescription> = {};
     for (const b of existing?.blocks ?? []) {
       if (b.type === 'strength' && b.strengthPrescription) {
@@ -333,6 +360,10 @@ export default function TrackCalendar({
       setTitle('');
       setRawText('');
       setCoachNotes('');
+      setTypeOverrides({});
+      setStrengthOverrides({});
+      setVideoOverrides({});
+      setLeaderboardOverrides({});
       setFeedback('Treino apagado.');
     }
   }
@@ -568,11 +599,32 @@ export default function TrackCalendar({
                           {block.title}
                         </h3>
                       </div>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${style.badge}`}
+                      <select
+                        value={block.type}
+                        aria-label={`Tipo do bloco ${block.label}`}
+                        title="Alterar tipo do bloco"
+                        onChange={(e) => {
+                          const nextType = e.target.value as BlockType;
+                          setTypeOverrides((prev) => ({
+                            ...prev,
+                            [block.id]: nextType,
+                          }));
+                        }}
+                        className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium outline-none transition hover:brightness-110 ${style.badge}`}
                       >
-                        {style.label}
-                      </span>
+                        <option value="strength" className="bg-zinc-950 text-zinc-100">
+                          Força
+                        </option>
+                        <option value="metcon" className="bg-zinc-950 text-zinc-100">
+                          Metcon / WOD
+                        </option>
+                        <option value="endurance" className="bg-zinc-950 text-zinc-100">
+                          Endurance / Hyrox
+                        </option>
+                        <option value="accessory" className="bg-zinc-950 text-zinc-100">
+                          Acessório / Warm-up
+                        </option>
+                      </select>
                     </div>
 
                     <pre className="mt-2.5 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-zinc-300">
