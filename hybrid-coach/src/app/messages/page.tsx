@@ -27,7 +27,7 @@ export default async function MessagesPage({
     .single();
 
   return (
-    <main className="min-h-dvh bg-zinc-950 px-3 py-4 text-zinc-100 safe-top safe-bottom sm:px-4 sm:py-6">
+    <main className="flex h-dvh flex-col overflow-hidden bg-zinc-950 px-3 py-3 text-zinc-100 safe-top safe-bottom sm:px-4 sm:py-5">
       <MessagesClient
         currentUserId={user.id}
         currentUserRole={profile?.role || 'athlete'}

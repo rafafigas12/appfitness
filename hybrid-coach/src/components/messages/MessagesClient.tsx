@@ -121,6 +121,13 @@ export default function MessagesClient({
     [currentUserId]
   );
 
+  // Sincronizar quando a URL muda (?with=...)
+  useEffect(() => {
+    if (initialPeerId && initialPeerId !== currentUserId) {
+      setSelectedPeerId(initialPeerId);
+    }
+  }, [initialPeerId, currentUserId]);
+
   // Carregar lista de conversas ao montar
   useEffect(() => {
     loadConversations();
@@ -163,11 +170,26 @@ export default function MessagesClient({
       ) as ActivePeerInfo | undefined;
 
       if (profileErr || !peerRow) {
-        setError(
-          'Não tens permissão para conversar com este utilizador (precisam de partilhar uma track ativa).'
+        const existingConv = conversations.find(
+          (c) => c.peer_id === selectedPeerId
         );
-        setActivePeer(null);
-        setMessages([]);
+        if (existingConv) {
+          setActivePeer({
+            id: existingConv.peer_id,
+            full_name: existingConv.peer_name,
+            avatar_url: existingConv.peer_avatar,
+            nationality: existingConv.peer_nationality,
+            role: existingConv.peer_role,
+          });
+          setMessages((msgsData as DirectMessageRow[]) ?? []);
+          markConversationRead(selectedPeerId!);
+        } else {
+          setError(
+            'Não tens permissão para conversar com este utilizador (precisam de partilhar uma track ativa).'
+          );
+          setActivePeer(null);
+          setMessages([]);
+        }
       } else {
         setActivePeer(peerRow);
         setMessages((msgsData as DirectMessageRow[]) ?? []);
@@ -301,9 +323,9 @@ export default function MessagesClient({
   }, [conversations, search]);
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-2rem)] max-w-5xl flex-col gap-3 sm:h-[calc(100dvh-3rem)] sm:gap-4">
+    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-3 sm:gap-4">
       {/* Barra superior */}
-      <div className="flex items-center justify-between">
+      <div className="flex shrink-0 items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
             href={backHref}
@@ -320,10 +342,10 @@ export default function MessagesClient({
       </div>
 
       {/* Container 2 colunas */}
-      <div className="grid min-h-0 flex-1 overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/70 md:grid-cols-12">
+      <div className="flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 sm:rounded-3xl md:grid md:grid-cols-12 md:grid-rows-1">
         {/* Coluna Esquerda: Lista de Conversas */}
         <aside
-          className={`flex min-h-0 flex-col border-zinc-800 md:col-span-4 md:border-r ${
+          className={`min-h-0 w-full flex-1 flex-col border-zinc-800 md:col-span-4 md:border-r ${
             selectedPeerId ? 'hidden md:flex' : 'flex'
           }`}
         >
@@ -416,7 +438,7 @@ export default function MessagesClient({
 
         {/* Coluna Direita: Chat Ativo */}
         <section
-          className={`flex min-h-0 flex-col md:col-span-8 ${
+          className={`min-h-0 w-full flex-1 flex-col md:col-span-8 ${
             selectedPeerId ? 'flex' : 'hidden md:flex'
           }`}
         >
@@ -434,7 +456,7 @@ export default function MessagesClient({
           ) : (
             <>
               {/* Cabeçalho do chat */}
-              <div className="flex items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950/60 px-4 py-3">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-950/60 px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <button
                     type="button"
@@ -486,7 +508,7 @@ export default function MessagesClient({
               </div>
 
               {/* Mensagens */}
-              <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-4">
                 {loadingThread ? (
                   <p className="py-10 text-center text-xs text-zinc-500">
                     A carregar mensagens...
@@ -544,7 +566,7 @@ export default function MessagesClient({
               {activePeer && (
                 <form
                   onSubmit={handleSend}
-                  className="border-t border-zinc-800 bg-zinc-950/70 p-3"
+                  className="shrink-0 border-t border-zinc-800 bg-zinc-950/80 p-3"
                 >
                   {error && (
                     <p className="mb-2 text-xs text-rose-400">{error}</p>
