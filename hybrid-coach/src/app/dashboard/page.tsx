@@ -6,6 +6,7 @@ import PushNotificationToggle from '@/components/PushNotificationToggle';
 import TracksManager, { type Track } from '@/components/coach/TracksManager';
 import FatigueRadar from '@/components/coach/FatigueRadar';
 import CoachReviewInbox from '@/components/coach/CoachReviewInbox';
+import MessagesNavButton from '@/components/messages/MessagesNavButton';
 import {
   analyzeFatigueRadar,
   type RadarCheckinInput,
@@ -121,6 +122,7 @@ export default async function CoachDashboard() {
             <h1 className="truncate text-lg font-bold">Olá, {displayName}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <MessagesNavButton userId={user.id} />
             <Link
               href="/profile"
               className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40"

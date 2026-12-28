@@ -32,7 +32,14 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Bloqueia acesso sem login às áreas privadas
-  if (!user && (path.startsWith('/dashboard') || path.startsWith('/today'))) {
+  if (
+    !user &&
+    (path.startsWith('/dashboard') ||
+      path.startsWith('/today') ||
+      path.startsWith('/users') ||
+      path.startsWith('/profile') ||
+      path.startsWith('/messages'))
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);
@@ -42,5 +49,12 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/today/:path*', '/login'],
+  matcher: [
+    '/dashboard/:path*',
+    '/today/:path*',
+    '/users/:path*',
+    '/profile/:path*',
+    '/messages/:path*',
+    '/login',
+  ],
 };

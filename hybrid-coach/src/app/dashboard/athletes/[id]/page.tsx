@@ -234,6 +234,15 @@ export default async function AthleteXRayPage({
                 {athlete.bio && (
                   <p className="max-w-2xl text-xs text-zinc-400">{athlete.bio}</p>
                 )}
+
+                <div className="pt-1">
+                  <Link
+                    href={`/messages?with=${athleteId}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                  >
+                    Enviar Mensagem
+                  </Link>
+                </div>
               </div>
             </section>
           );

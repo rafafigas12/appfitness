@@ -56,6 +56,8 @@ import JoinByCodeModal from './JoinByCodeModal';
 import BlockLeaderboard from './BlockLeaderboard';
 import BlockScoreModal from './BlockScoreModal';
 import PrHistoryModal from './PrHistoryModal';
+import TrackCommunityModal from './TrackCommunityModal';
+import MessagesNavButton from '../messages/MessagesNavButton';
 import RaceCountdownBanner from './RaceCountdownBanner';
 import GpxRunImporter from './GpxRunImporter';
 import type { ParsedRunMetrics } from '@/lib/analytics/gpxParser';
@@ -761,6 +763,10 @@ export default function AthleteDayView({
           <JoinByCodeModal />
 
           <PrHistoryModal athleteId={athleteId} />
+
+          <TrackCommunityModal tracks={tracks} />
+
+          <MessagesNavButton userId={athleteId} />
 
           <Link
             href="/profile"

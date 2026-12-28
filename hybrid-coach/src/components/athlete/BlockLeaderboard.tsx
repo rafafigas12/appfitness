@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import type { LeaderboardSort } from '@/lib/parser/wodParser';
 import {
@@ -240,41 +241,46 @@ export default function BlockLeaderboard({
                           {medalBadge(entry.rank)}
                         </span>
 
-                        {entry.avatar_url ? (
-                          <img
-                            src={entry.avatar_url}
-                            alt={entry.athlete_name}
-                            className="h-7 w-7 shrink-0 rounded-full border border-zinc-700 object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 text-[10px] font-semibold text-zinc-300">
-                            {getInitials(entry.athlete_name)}
-                          </div>
-                        )}
+                        <Link
+                          href={`/users/${entry.athlete_id}`}
+                          className="flex min-w-0 flex-1 items-center gap-2.5 transition hover:opacity-85"
+                        >
+                          {entry.avatar_url ? (
+                            <img
+                              src={entry.avatar_url}
+                              alt={entry.athlete_name}
+                              className="h-7 w-7 shrink-0 rounded-full border border-zinc-700 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 text-[10px] font-semibold text-zinc-300">
+                              {getInitials(entry.athlete_name)}
+                            </div>
+                          )}
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate font-medium text-zinc-100">
-                              {entry.athlete_name}
-                            </span>
-                            {flag && (
-                              <span
-                                className="shrink-0"
-                                title={entry.nationality ?? ''}
-                              >
-                                {flag}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-medium text-zinc-100 hover:text-emerald-300 hover:underline">
+                                {entry.athlete_name}
                               </span>
-                            )}
-                            {entry.is_me && (
-                              <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                                Tu
-                              </span>
-                            )}
+                              {flag && (
+                                <span
+                                  className="shrink-0"
+                                  title={entry.nationality ?? ''}
+                                >
+                                  {flag}
+                                </span>
+                              )}
+                              {entry.is_me && (
+                                <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                  Tu
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 break-words font-mono text-[11px] font-semibold text-zinc-300">
+                              {entry.displayScore}
+                            </p>
                           </div>
-                          <p className="mt-0.5 break-words font-mono text-[11px] font-semibold text-zinc-300">
-                            {entry.displayScore}
-                          </p>
-                        </div>
+                        </Link>
                       </div>
 
                       <div className="shrink-0">
