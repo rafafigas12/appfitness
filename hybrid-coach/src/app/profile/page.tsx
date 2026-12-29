@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import ProfileEditor, {
   type ProfileData,
 } from '@/components/profile/ProfileEditor';
+import AccountSecuritySection from '@/components/profile/AccountSecuritySection';
 
 export const instant = false;
 
@@ -42,6 +43,7 @@ export default async function ProfilePage() {
   return (
     <main className="min-h-dvh bg-zinc-950 px-4 py-8 text-zinc-100 safe-top safe-bottom">
       <ProfileEditor initialProfile={initialProfile} />
+      <AccountSecuritySection currentEmail={initialProfile.email} />
     </main>
   );
 }

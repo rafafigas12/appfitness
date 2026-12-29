@@ -3,6 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import {
+  isValidEmail,
+  normalizeEmail,
+  validatePassword,
+} from '@/lib/auth/accountValidation';
 import { Dumbbell, UserCheck } from 'lucide-react';
 
 export default function LoginPage() {
@@ -36,8 +41,23 @@ export default function LoginPage() {
 
     try {
       if (isSignUp) {
+        const cleanEmail = normalizeEmail(email);
+        if (!isValidEmail(cleanEmail)) {
+          setError('Introduz um endereço de email válido.');
+          setLoading(false);
+          return;
+        }
+        const pwCheck = validatePassword(password);
+        if (!pwCheck.valid) {
+          setError(
+            pwCheck.firstError || 'A palavra-passe não cumpre os requisitos.'
+          );
+          setLoading(false);
+          return;
+        }
+
         const { data, error: signUpError } = await supabase.auth.signUp({
-          email,
+          email: cleanEmail,
           password,
           options: {
             data: {
