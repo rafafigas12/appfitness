@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { TimerPreset } from '@/lib/timer/timerParser';
+import { playTimerBeep, unlockTimerAudio } from '@/lib/audio/timerAudio';
 import {
   Minus,
   Pause,
@@ -13,80 +14,6 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-
-let sharedAudioCtx: AudioContext | null = null;
-
-function getAudioContext(): AudioContext | null {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-      sharedAudioCtx = new AudioCtx();
-    }
-    return sharedAudioCtx;
-  } catch {
-    return null;
-  }
-}
-
-/** Desbloqueia o AudioContext num gesto do utilizador (obrigatório em iOS Safari / Android Chrome) */
-function unlockAudio() {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-  try {
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    const buffer = ctx.createBuffer(1, 1, 22050);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(ctx.destination);
-    source.start(0);
-  } catch {
-    // Ignorado
-  }
-}
-
-function playBeep(freq: number, durationMs: number, volume = 0.45) {
-  try {
-    if ('vibrate' in navigator) {
-      navigator.vibrate(durationMs >= 300 ? [120, 60, 120] : 45);
-    }
-  } catch {
-    // Ignorado
-  }
-
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
-    const now = ctx.currentTime;
-    const durationSec = durationMs / 1000;
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + durationSec + 0.02);
-  } catch {
-    // Silencioso caso o browser bloqueie áudio
-  }
-}
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -122,27 +49,9 @@ export default function BlockTimerModal({
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
-  // Ativa Wake Lock automaticamente ao abrir o cronómetro e permite alternar
+  // Desativado por omissão; liberta o Wake Lock ao fechar o cronómetro se tiver sido ativado
   useEffect(() => {
-    let active = true;
-    async function lock() {
-      try {
-        if ('wakeLock' in navigator) {
-          const sentinel = await navigator.wakeLock.request('screen');
-          if (!active) {
-            await sentinel.release().catch(() => {});
-            return;
-          }
-          wakeLockRef.current = sentinel;
-          setWakeLockOn(true);
-        }
-      } catch {
-        setWakeLockOn(false);
-      }
-    }
-    lock();
     return () => {
-      active = false;
       wakeLockRef.current?.release().catch(() => {});
       wakeLockRef.current = null;
     };
@@ -174,10 +83,10 @@ export default function BlockTimerModal({
         setPrepLeft((prev) => {
           const next = prev - 1;
           if (!mutedRef.current && next <= 3 && next > 0) {
-            playBeep(660, 140);
+            playTimerBeep('tick');
           }
           if (next <= 0) {
-            if (!mutedRef.current) playBeep(980, 350);
+            if (!mutedRef.current) playTimerBeep('go');
             setPhase('running');
             return 0;
           }
@@ -192,11 +101,11 @@ export default function BlockTimerModal({
             const remaining = preset.totalSeconds - next;
 
             if (!mutedRef.current && remaining <= 3 && remaining > 0) {
-              playBeep(660, 140);
+              playTimerBeep('tick');
             }
 
             if (remaining <= 0) {
-              if (!mutedRef.current) playBeep(1046, 550);
+              if (!mutedRef.current) playTimerBeep('finish');
               setPhase('done');
               return preset.totalSeconds;
             }
@@ -208,13 +117,13 @@ export default function BlockTimerModal({
             const leftInInterval = preset.intervalSeconds - intoInterval;
 
             if (!mutedRef.current && intoInterval === 0) {
-              playBeep(920, 260);
+              playTimerBeep('go');
             } else if (
               !mutedRef.current &&
               leftInInterval <= 3 &&
               leftInInterval > 0
             ) {
-              playBeep(620, 110);
+              playTimerBeep('tick');
             }
           }
 
@@ -227,7 +136,7 @@ export default function BlockTimerModal({
   }, [phase, paused, preset]);
 
   function handleStartOrResume() {
-    unlockAudio();
+    unlockTimerAudio();
     if (phase === 'idle' || phase === 'done') {
       setElapsed(0);
       setRounds(0);
@@ -236,7 +145,7 @@ export default function BlockTimerModal({
         setPrepLeft(10);
         setPhase('prep');
       } else {
-        if (!muted) playBeep(980, 250);
+        if (!muted) playTimerBeep('go');
         setPhase('running');
       }
     } else {
@@ -308,7 +217,7 @@ export default function BlockTimerModal({
             <button
               type="button"
               onClick={() => {
-                if (muted) unlockAudio();
+                if (muted) unlockTimerAudio();
                 setMuted(!muted);
               }}
               title={muted ? 'Ativar som' : 'Silenciar'}

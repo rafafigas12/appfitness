@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Bell, BellOff } from 'lucide-react';
+import { Bell, BellOff, ChevronRight } from 'lucide-react';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -16,7 +16,13 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
-export default function PushNotificationToggle() {
+export default function PushNotificationToggle({
+  menuItem = false,
+  onStatusChange,
+}: {
+  menuItem?: boolean;
+  onStatusChange?: (enabled: boolean) => void;
+}) {
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -34,10 +40,16 @@ export default function PushNotificationToggle() {
     setSupported(true);
 
     navigator.serviceWorker.getRegistration('/sw.js').then(async (reg) => {
-      if (!reg) return;
+      if (!reg) {
+        onStatusChange?.(false);
+        return;
+      }
       const sub = await reg.pushManager.getSubscription();
-      if (sub) setEnabled(true);
+      const isSub = Boolean(sub);
+      setEnabled(isSub);
+      onStatusChange?.(isSub);
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleToggle() {
@@ -63,6 +75,7 @@ export default function PushNotificationToggle() {
           await sub.unsubscribe();
         }
         setEnabled(false);
+        onStatusChange?.(false);
         return;
       }
 
@@ -100,6 +113,7 @@ export default function PushNotificationToggle() {
 
       if (error) throw error;
       setEnabled(true);
+      onStatusChange?.(true);
     } catch {
       setHint('No iPhone, instala primeiro a app no ecrã principal.');
     } finally {
@@ -110,27 +124,42 @@ export default function PushNotificationToggle() {
   if (!supported) return null;
 
   return (
-    <div className="flex flex-col items-end">
+    <div className={menuItem ? 'flex w-full flex-col' : 'flex flex-col items-center sm:items-end'}>
       <button
         type="button"
         disabled={loading}
         onClick={handleToggle}
-        className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
-          enabled
-            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-            : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-emerald-500/40'
-        }`}
+        className={
+          menuItem
+            ? `flex w-full items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition ${
+                enabled
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                  : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-emerald-500/40'
+              }`
+            : `flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                enabled
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                  : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-emerald-500/40'
+              }`
+        }
       >
-        {enabled ? (
-          <Bell className="h-3.5 w-3.5 text-emerald-400" />
-        ) : (
-          <BellOff className="h-3.5 w-3.5 text-zinc-400" />
+        <span className="flex min-w-0 items-center gap-2">
+          {enabled ? (
+            <Bell className={`${menuItem ? 'h-4 w-4' : 'h-3.5 w-3.5'} shrink-0 text-emerald-400`} />
+          ) : (
+            <BellOff className={`${menuItem ? 'h-4 w-4' : 'h-3.5 w-3.5'} shrink-0 text-zinc-400`} />
+          )}
+          <span className="truncate">
+            {loading
+              ? 'A configurar...'
+              : enabled
+              ? 'Notificações Ativas'
+              : 'Ativar Notificações'}
+          </span>
+        </span>
+        {menuItem && (
+          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
         )}
-        {loading
-          ? 'A configurar...'
-          : enabled
-          ? 'Notificações Ativas'
-          : 'Ativar Notificações'}
       </button>
       {hint && <span className="mt-1 text-[10px] text-amber-400">{hint}</span>}
     </div>

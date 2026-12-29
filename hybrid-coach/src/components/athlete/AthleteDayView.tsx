@@ -226,6 +226,7 @@ export default function AthleteDayView({
   initialTags: string[];
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [checkins, setCheckins] =
     useState<Record<string, ReadinessCheckin>>(initialCheckins);
@@ -743,11 +744,46 @@ export default function AthleteDayView({
       )
       .subscribe();
 
+    function handleWake() {
+      if (document.visibilityState === 'visible') {
+        loadUnread();
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('focus', loadUnread);
+    window.addEventListener('online', loadUnread);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadUnread();
+      }
+    }, 15000);
+
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('focus', loadUnread);
+      window.removeEventListener('online', loadUnread);
+      window.clearInterval(interval);
       supabase.removeChannel(channel);
     };
   }, [athleteId]);
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window)
+    ) {
+      return;
+    }
+    navigator.serviceWorker.getRegistration('/sw.js').then(async (reg) => {
+      if (!reg) return;
+      const sub = await reg.pushManager.getSubscription();
+      setPushEnabled(Boolean(sub));
+    });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -760,16 +796,22 @@ export default function AthleteDayView({
       {/* Cabeçalho fixo do Atleta com Botão Hambúrguer */}
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="min-w-0">
+          <div className="hidden min-w-0 sm:block">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
               Área do Atleta
             </span>
             <h1 className="truncate text-lg font-bold">{athleteName}</h1>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
             <NotificationBell userId={athleteId} />
-            <PushNotificationToggle />
+
+            {!pushEnabled && (
+              <div className="flex flex-1 justify-center sm:flex-initial">
+                <PushNotificationToggle onStatusChange={setPushEnabled} />
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
@@ -928,6 +970,13 @@ export default function AthleteDayView({
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
                   </Link>
+
+                  {pushEnabled && (
+                    <PushNotificationToggle
+                      menuItem
+                      onStatusChange={setPushEnabled}
+                    />
+                  )}
                 </div>
               </div>
             </div>

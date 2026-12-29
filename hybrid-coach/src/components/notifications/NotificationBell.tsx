@@ -125,7 +125,28 @@ export default function NotificationBell({ userId }: { userId: string }) {
       )
       .subscribe();
 
+    function handleWake() {
+      if (document.visibilityState === 'visible') {
+        loadNotifications();
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('focus', loadNotifications);
+    window.addEventListener('online', loadNotifications);
+
+    // Fallback leve caso o WebSocket Realtime caia em segundo plano no telemóvel
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadNotifications();
+      }
+    }, 15000);
+
     return () => {
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('focus', loadNotifications);
+      window.removeEventListener('online', loadNotifications);
+      window.clearInterval(interval);
       supabase.removeChannel(channel);
     };
   }, [userId, loadNotifications]);
@@ -200,7 +221,13 @@ export default function NotificationBell({ userId }: { userId: string }) {
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => {
+            const next = !v;
+            if (next) loadNotifications();
+            return next;
+          });
+        }}
         aria-label="Notificações"
         title="Notificações"
         className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
