@@ -7,7 +7,7 @@ import {
   getInitials,
   getNationalityFlag,
 } from '@/lib/profile/profileHelpers';
-import { MessageSquare, Shield, Users, X } from 'lucide-react';
+import { ChevronRight, MessageSquare, Shield, Users, X } from 'lucide-react';
 
 interface TrackOption {
   id: string;
@@ -25,8 +25,10 @@ interface CommunityMember {
 
 export default function TrackCommunityModal({
   tracks,
+  menuItem = false,
 }: {
   tracks: TrackOption[];
+  menuItem?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string>(
@@ -78,10 +80,19 @@ export default function TrackCommunityModal({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:w-auto sm:py-2"
+        className={
+          menuItem
+            ? 'flex w-full items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40'
+            : 'flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:w-auto sm:py-2'
+        }
       >
-        <Users className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-        <span className="truncate">Comunidade</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Users className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="truncate">Comunidade</span>
+        </span>
+        {menuItem && (
+          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+        )}
       </button>
 
       {open && (

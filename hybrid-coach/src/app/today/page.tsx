@@ -1,6 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
-import LogoutButton from '@/components/LogoutButton';
 import AthleteDayView, {
   type AthleteTrack,
   type AthleteWorkout,
@@ -109,31 +108,16 @@ export default async function AthleteToday() {
 
   return (
     <main className="min-h-dvh bg-zinc-950 text-zinc-100 safe-bottom">
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-              Área do Atleta
-            </span>
-            <h1 className="truncate text-lg font-bold">{profile?.full_name}</h1>
-          </div>
-          <div className="shrink-0">
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6">
-        <AthleteDayView
-          athleteId={user.id}
-          tracks={tracks}
-          workouts={workouts}
-          initialBenchmarks={initialBenchmarks}
-          initialLogs={initialLogs}
-          initialCheckins={initialCheckins}
-          initialTags={(profile?.injury_tags as string[]) ?? []}
-        />
-      </div>
+      <AthleteDayView
+        athleteId={user.id}
+        athleteName={profile?.full_name || 'Atleta'}
+        tracks={tracks}
+        workouts={workouts}
+        initialBenchmarks={initialBenchmarks}
+        initialLogs={initialLogs}
+        initialCheckins={initialCheckins}
+        initialTags={(profile?.injury_tags as string[]) ?? []}
+      />
     </main>
   );
 }

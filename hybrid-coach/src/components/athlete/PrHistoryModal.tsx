@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Plus, Trash2, TrendingUp, Trophy, X } from 'lucide-react';
+import { ChevronRight, Plus, Trash2, TrendingUp, Trophy, X } from 'lucide-react';
 
 interface PrHistoryRow {
   id: string;
@@ -27,7 +27,13 @@ const PRESET_MOVEMENTS = [
   { key: 'row_2k', label: 'Row 2000m (min)', unit: 'min' },
 ];
 
-export default function PrHistoryModal({ athleteId }: { athleteId: string }) {
+export default function PrHistoryModal({
+  athleteId,
+  menuItem = false,
+}: {
+  athleteId: string;
+  menuItem?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<PrHistoryRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -160,10 +166,19 @@ export default function PrHistoryModal({ athleteId }: { athleteId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:w-auto sm:py-2"
+        className={
+          menuItem
+            ? 'flex w-full items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40'
+            : 'flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:w-auto sm:py-2'
+        }
       >
-        <TrendingUp className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-        <span className="truncate">Histórico PRs</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <TrendingUp className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="truncate">Histórico PRs</span>
+        </span>
+        {menuItem && (
+          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+        )}
       </button>
 
       {open && (

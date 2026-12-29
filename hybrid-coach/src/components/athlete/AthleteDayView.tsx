@@ -28,6 +28,7 @@ import {
   Disc,
   Dumbbell,
   History,
+  Menu,
   MessageSquare,
   Plus,
   Save,
@@ -38,6 +39,7 @@ import {
   Timer,
   Trash2,
   Trophy,
+  User,
   Wifi,
   X,
 } from 'lucide-react';
@@ -52,6 +54,8 @@ import BlockHistoryModal from './BlockHistoryModal';
 import BlockVideoUploader from './BlockVideoUploader';
 import BlockDemoVideosViewer from './BlockDemoVideosViewer';
 import PushNotificationToggle from '../PushNotificationToggle';
+import LogoutButton from '../LogoutButton';
+import NotificationBell from '@/components/notifications/NotificationBell';
 import JoinByCodeModal from './JoinByCodeModal';
 import BlockLeaderboard from './BlockLeaderboard';
 import BlockScoreModal from './BlockScoreModal';
@@ -204,6 +208,7 @@ function buildAllBlockLogs(
 
 export default function AthleteDayView({
   athleteId,
+  athleteName,
   tracks,
   workouts,
   initialBenchmarks,
@@ -212,6 +217,7 @@ export default function AthleteDayView({
   initialTags,
 }: {
   athleteId: string;
+  athleteName: string;
   tracks: AthleteTrack[];
   workouts: AthleteWorkout[];
   initialBenchmarks: Record<string, number>;
@@ -219,6 +225,8 @@ export default function AthleteDayView({
   initialCheckins: Record<string, ReadinessCheckin>;
   initialTags: string[];
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [checkins, setCheckins] =
     useState<Record<string, ReadinessCheckin>>(initialCheckins);
   const [historyQuery, setHistoryQuery] = useState<string | null>(null);
@@ -704,112 +712,275 @@ export default function AthleteDayView({
   }
 
   useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+
+    async function loadUnread() {
+      const { count } = await supabase
+        .from('direct_messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('recipient_id', athleteId)
+        .is('read_at', null);
+
+      if (active) setUnreadMessagesCount(count ?? 0);
+    }
+
+    loadUnread();
+
+    const channel = supabase
+      .channel(`menu-unread-${athleteId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'direct_messages',
+          filter: `recipient_id=eq.${athleteId}`,
+        },
+        () => {
+          loadUnread();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [athleteId]);
+
+  useEffect(() => {
     return () => {
       wakeLockRef.current?.release().catch(() => {});
     };
   }, []);
 
   return (
-    <div className="space-y-5 pb-[calc(3rem+env(safe-area-inset-bottom))]">
-      {/* Barra superior: Benchmarks + Ecrã Ligado + Anilhas + Adaptações + Navegação Semanal */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <button
-            type="button"
-            onClick={() => setShowBenchmarks(!showBenchmarks)}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50 sm:py-2"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span className="truncate">Benchmarks</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleWakeLock}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition sm:py-2 ${
-              wakeLockOn
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Sun className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{wakeLockOn ? 'Ecrã Ligado' : 'Manter Ecrã'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPlateModal({ weight: 60, label: 'Calculadora Rápida' })}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-300 transition hover:border-amber-500/50 hover:text-amber-300 sm:py-2"
-          >
-            <Disc className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-            <span className="truncate">Anilhas</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowTagsPanel(!showTagsPanel)}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition sm:py-2 ${
-              activeTags.length > 0
-                ? 'border-violet-500/50 bg-violet-500/10 text-violet-300'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-violet-500/40'
-            }`}
-          >
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-violet-400" />
-            <span className="truncate">
-              Adaptações{activeTags.length > 0 ? ` (${activeTags.length})` : ''}
+    <>
+      {/* Cabeçalho fixo do Atleta com Botão Hambúrguer */}
+      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+              Área do Atleta
             </span>
-          </button>
+            <h1 className="truncate text-lg font-bold">{athleteName}</h1>
+          </div>
 
-          <JoinByCodeModal />
-
-          <PrHistoryModal athleteId={athleteId} />
-
-          <TrackCommunityModal tracks={tracks} />
-
-          <MessagesNavButton userId={athleteId} />
-
-          <Link
-            href="/profile"
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:py-2"
-          >
-            Perfil
-          </Link>
-
-          <div className="col-span-2 sm:col-span-1">
+          <div className="flex shrink-0 items-center gap-2">
+            <NotificationBell userId={athleteId} />
             <PushNotificationToggle />
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label={
+                unreadMessagesCount > 0
+                  ? `Abrir menu (${unreadMessagesCount} mensagens por ler)`
+                  : 'Abrir menu'
+              }
+              className="relative flex shrink-0 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 hover:text-white"
+            >
+              <Menu className="h-4 w-4 text-emerald-400" />
+              <span className="hidden sm:inline">Menu</span>
+              {unreadMessagesCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[10px] font-bold text-zinc-950 ring-2 ring-zinc-950">
+                  {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                </span>
+              )}
+            </button>
           </div>
         </div>
+      </header>
 
-        <div className="flex items-center justify-end gap-1.5">
-          <button
-            type="button"
-            onClick={() => shiftWeek(-7)}
-            aria-label="Semana anterior"
-            className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white sm:rounded-lg sm:p-1.5"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const today = new Date();
-              setWeekStart(getMonday(today));
-              handleSelectDay(formatDateISO(today));
-            }}
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 sm:rounded-lg sm:px-2.5 sm:py-1"
-          >
-            Hoje
-          </button>
-          <button
-            type="button"
-            onClick={() => shiftWeek(7)}
-            aria-label="Próxima semana"
-            className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white sm:rounded-lg sm:p-1.5"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+      {/* Menu Hambúrguer (Drawer lateral responsivo para telemóvel, tablet e desktop) */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-40 flex justify-end">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            onClick={() => setMenuOpen(false)}
+          />
+          <aside className="relative z-10 flex h-dvh w-[86vw] max-w-sm flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl safe-top safe-bottom">
+            <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                  Menu do Atleta
+                </p>
+                <p className="truncate text-sm font-bold text-zinc-100">
+                  {athleteName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Fechar menu"
+                className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 transition hover:text-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-4">
+              {/* Secção: Treino & Ferramentas */}
+              <div className="space-y-2">
+                <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Treino & Ferramentas
+                </p>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBenchmarks((v) => !v);
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/50"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <SlidersHorizontal className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <span className="truncate">Benchmarks</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={toggleWakeLock}
+                    className={`flex w-full items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition ${
+                      wakeLockOn
+                        ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-zinc-100'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Sun className="h-4 w-4 shrink-0" />
+                      <span className="truncate">
+                        {wakeLockOn
+                          ? 'Ecrã Ligado (Ativo)'
+                          : 'Manter Ecrã Ligado'}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlateModal({
+                        weight: 60,
+                        label: 'Calculadora Rápida',
+                      });
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-300"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Disc className="h-4 w-4 shrink-0 text-amber-400" />
+                      <span className="truncate">Calculadora de Anilhas</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTagsPanel((v) => !v);
+                      setMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition ${
+                      activeTags.length > 0
+                        ? 'border-violet-500/50 bg-violet-500/10 text-violet-300'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-violet-500/40'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <ShieldAlert className="h-4 w-4 shrink-0 text-violet-400" />
+                      <span className="truncate">
+                        Adaptações
+                        {activeTags.length > 0 ? ` (${activeTags.length})` : ''}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+                  </button>
+
+                  <PrHistoryModal athleteId={athleteId} menuItem />
+                </div>
+              </div>
+
+              {/* Secção: Comunidade & Conta */}
+              <div className="space-y-2">
+                <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Comunidade & Conta
+                </p>
+                <div className="flex flex-col gap-2">
+                  <JoinByCodeModal menuItem />
+
+                  <TrackCommunityModal tracks={tracks} menuItem />
+
+                  <MessagesNavButton userId={athleteId} menuItem />
+
+                  <Link
+                    href="/profile"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <User className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <span className="truncate">Perfil</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* Rodapé fixo com Log Out a vermelho */}
+            <div className="shrink-0 border-t border-zinc-800 bg-zinc-950 p-4">
+              <LogoutButton variant="danger" label="Log Out" />
+            </div>
+          </aside>
         </div>
-      </div>
+      )}
+
+      <div className="mx-auto max-w-3xl space-y-5 px-4 py-5 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-6">
+        {/* Barra de Navegação Semanal */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-zinc-400">
+            Semana de{' '}
+            {weekStart.toLocaleDateString('pt-PT', {
+              day: '2-digit',
+              month: 'short',
+            })}
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => shiftWeek(-7)}
+              aria-label="Semana anterior"
+              className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white sm:rounded-lg sm:p-1.5"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const today = new Date();
+                setWeekStart(getMonday(today));
+                handleSelectDay(formatDateISO(today));
+              }}
+              className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 sm:rounded-lg sm:px-2.5 sm:py-1"
+            >
+              Hoje
+            </button>
+            <button
+              type="button"
+              onClick={() => shiftWeek(7)}
+              aria-label="Próxima semana"
+              className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white sm:rounded-lg sm:p-1.5"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
 
       {/* Avisos de estado Offline / Sincronização e Novo PR */}
       {(isOffline || pendingSyncCount > 0) && (
@@ -1785,6 +1956,7 @@ export default function AthleteDayView({
           onClose={() => setScoreModal(null)}
         />
       )}
-    </div>
+      </div>
+    </>
   );
 }

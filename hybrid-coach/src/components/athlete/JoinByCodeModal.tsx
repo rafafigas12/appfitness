@@ -3,9 +3,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { KeyRound, X } from 'lucide-react';
+import { ChevronRight, KeyRound, X } from 'lucide-react';
 
-export default function JoinByCodeModal() {
+export default function JoinByCodeModal({
+  menuItem = false,
+}: {
+  menuItem?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -57,10 +61,19 @@ export default function JoinByCodeModal() {
           setError(null);
           setMessage(null);
         }}
-        className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:py-2"
+        className={
+          menuItem
+            ? 'flex w-full items-center justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40'
+            : 'flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 sm:py-2'
+        }
       >
-        <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-        <span className="truncate">+ Código</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <KeyRound className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="truncate">+ Código</span>
+        </span>
+        {menuItem && (
+          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+        )}
       </button>
 
       {open && (
