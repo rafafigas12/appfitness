@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description: 'Programação híbrida de CrossFit e Hyrox',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'black',
     title: 'HybridCoach',
   },
   icons: {

@@ -15,7 +15,7 @@
 
 html,
 body {
-  background-color: var(--background);
+  background-color: #09090b;
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   overflow-x: clip;
