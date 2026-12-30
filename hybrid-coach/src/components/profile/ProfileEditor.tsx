@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Save,
   Trash2,
   User,
@@ -87,6 +89,7 @@ export default function ProfileEditor({
   );
   const [bio, setBio] = useState(initialProfile.bio || '');
 
+  const [expanded, setExpanded] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
@@ -210,12 +213,55 @@ export default function ProfileEditor({
 
       <form
         onSubmit={handleSave}
-        className="space-y-6 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl sm:p-6"
+        className="rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl sm:p-6"
       >
-        <div>
-          <h1 className="text-xl font-bold text-zinc-50">O Meu Perfil</h1>
-          <p className="text-xs text-zinc-400">{initialProfile.email}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="flex w-full items-center justify-between gap-3 text-left"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-zinc-700 bg-zinc-950">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt="Foto de perfil"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                  <User className="h-5 w-5" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-base font-bold text-zinc-50">
+                Dados do Perfil
+              </h1>
+              <p className="truncate text-xs text-zinc-400">
+                {fullName || 'O Meu Perfil'}
+              </p>
+            </div>
+          </div>
+
+          <span className="flex shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300">
+            {expanded ? (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Reduzir</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Expandir</span>
+              </>
+            )}
+          </span>
+        </button>
+
+        {expanded && (
+          <div className="mt-6 space-y-6 border-t border-zinc-800/80 pt-5">
 
         {/* Foto de Perfil */}
         <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
@@ -419,6 +465,8 @@ export default function ProfileEditor({
           <Save className="h-4 w-4" />
           {saving ? 'A guardar...' : 'Guardar Alterações'}
         </button>
+          </div>
+        )}
       </form>
     </div>
   );

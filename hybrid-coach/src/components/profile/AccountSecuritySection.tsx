@@ -10,6 +10,8 @@ import {
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   KeyRound,
@@ -23,6 +25,8 @@ export default function AccountSecuritySection({
 }: {
   currentEmail: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
+
   // --- Estado: Alterar Email ---
   const [newEmail, setNewEmail] = useState('');
   const [emailCurrentPassword, setEmailCurrentPassword] = useState('');
@@ -34,12 +38,14 @@ export default function AccountSecuritySection({
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('emailChanged') === '1') {
+      setExpanded(true);
       setEmailSuccess(
         'Email atualizado com sucesso! Já podes usar o novo email para iniciar sessão.'
       );
     } else {
       const errMsg = params.get('emailChangeError');
       if (errMsg) {
+        setExpanded(true);
         setEmailError(errMsg);
       }
     }
@@ -183,20 +189,42 @@ export default function AccountSecuritySection({
   }
 
   return (
-    <section className="mx-auto mt-6 w-full max-w-2xl space-y-6 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl sm:p-6">
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-          <ShieldCheck className="h-4 w-4" />
+    <section className="mx-auto mt-6 w-full max-w-2xl rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl sm:p-6">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        className="flex w-full items-center justify-between gap-3 text-left"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+            <ShieldCheck className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-zinc-50">
+              Dados da Conta & Segurança
+            </h2>
+            <p className="truncate text-xs text-zinc-400">{currentEmail}</p>
+          </div>
         </div>
-        <div>
-          <h2 className="text-base font-bold text-zinc-50">
-            Segurança da Conta
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Altera o teu email de acesso ou palavra-passe
-          </p>
-        </div>
-      </div>
+
+        <span className="flex shrink-0 items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300">
+          {expanded ? (
+            <>
+              <ChevronUp className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Reduzir</span>
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Expandir</span>
+            </>
+          )}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="mt-6 space-y-6 border-t border-zinc-800/80 pt-5">
 
       {/* Formulário 1: Alterar Email */}
       <form
@@ -378,6 +406,8 @@ export default function AccountSecuritySection({
           {savingPassword ? 'A atualizar...' : 'Atualizar Palavra-passe'}
         </button>
       </form>
+        </div>
+      )}
     </section>
   );
 }
