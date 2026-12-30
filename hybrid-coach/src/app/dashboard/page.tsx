@@ -114,7 +114,7 @@ export default async function CoachDashboard() {
 
   return (
     <main className="min-h-dvh bg-zinc-950 text-zinc-100 safe-bottom">
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950 safe-top">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 sm:flex-nowrap sm:gap-3 sm:px-6">
           <div className="min-w-0">
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">

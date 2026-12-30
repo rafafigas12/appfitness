@@ -794,7 +794,7 @@ export default function AthleteDayView({
   return (
     <>
       {/* Cabeçalho fixo do Atleta com Botão Hambúrguer */}
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md safe-top">
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950 safe-top">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="hidden min-w-0 sm:block">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
@@ -838,7 +838,7 @@ export default function AthleteDayView({
       {menuOpen && (
         <div className="fixed inset-0 z-40 flex justify-end">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/85"
             onClick={() => setMenuOpen(false)}
           />
           <aside className="relative z-10 flex h-dvh w-[86vw] max-w-sm flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl safe-top safe-bottom">

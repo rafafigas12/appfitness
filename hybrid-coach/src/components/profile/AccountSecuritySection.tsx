@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
   isValidEmail,
@@ -29,6 +29,21 @@ export default function AccountSecuritySection({
   const [savingEmail, setSavingEmail] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailSuccess, setEmailSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('emailChanged') === '1') {
+      setEmailSuccess(
+        'Email atualizado com sucesso! Já podes usar o novo email para iniciar sessão.'
+      );
+    } else {
+      const errMsg = params.get('emailChangeError');
+      if (errMsg) {
+        setEmailError(errMsg);
+      }
+    }
+  }, []);
 
   // --- Estado: Alterar Palavra-passe ---
   const [currentPassword, setCurrentPassword] = useState('');
@@ -78,57 +93,29 @@ export default function AccountSecuritySection({
 
     setSavingEmail(true);
     try {
-      const supabase = createClient();
+      const res = await fetch('/api/account/request-email-change', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newEmail: cleaned,
+          currentPassword: emailCurrentPassword,
+        }),
+      });
 
-      // 1. Verificar palavra-passe atual
-      const passwordOk = await verifyCurrentPassword(emailCurrentPassword);
-      if (!passwordOk) {
-        setEmailError('A palavra-passe atual está incorreta.');
-        setSavingEmail(false);
-        return;
-      }
+      const data = (await res.json()) as {
+        error?: string;
+        sentTo?: string;
+      };
 
-      // 2. Verificar unicidade do email
-      const { data: available, error: rpcError } = await supabase.rpc(
-        'is_email_available',
-        { p_email: cleaned }
-      );
-
-      if (rpcError) {
-        setEmailError('Não foi possível validar o email. Tenta novamente.');
-        setSavingEmail(false);
-        return;
-      }
-
-      if (available === false) {
-        setEmailError('Este email já está associado a outra conta.');
-        setSavingEmail(false);
-        return;
-      }
-
-      // 3. Solicitar alteração de email na Supabase Auth
-      const redirectTo =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/profile`
-          : undefined;
-
-      const { error: updateError } = await supabase.auth.updateUser(
-        { email: cleaned },
-        redirectTo ? { emailRedirectTo: redirectTo } : undefined
-      );
-
-      if (updateError) {
-        const msg = updateError.message.toLowerCase();
-        if (msg.includes('already') || msg.includes('registered')) {
-          setEmailError('Este email já está associado a outra conta.');
-        } else {
-          setEmailError(updateError.message || 'Erro ao atualizar email.');
-        }
+      if (!res.ok) {
+        setEmailError(data.error || 'Erro ao solicitar alteração de email.');
       } else {
         setNewEmail('');
         setEmailCurrentPassword('');
         setEmailSuccess(
-          `Enviámos um link de confirmação para ${cleaned}. Abre o link para concluir a alteração (se tiveres confirmação dupla ativa, confirma também no email anterior).`
+          `Enviámos um link de confirmação apenas para o teu email atual (${
+            data.sentTo || currentClean
+          }). Abre esse link para concluir a alteração para ${cleaned}.`
         );
       }
     } finally {
