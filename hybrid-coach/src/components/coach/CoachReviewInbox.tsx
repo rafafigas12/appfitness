@@ -380,16 +380,16 @@ export default function CoachReviewInbox() {
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
+    <section className="hc-card space-y-4 rounded-3xl p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
             <Inbox className="h-4 w-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-zinc-100">
-                Inbox de Revisão de Treinos
+              <h2 className="font-display text-lg font-extrabold uppercase tracking-wide text-zinc-50">
+                Inbox de Revisão
               </h2>
               {counts.unreviewed > 0 && (
                 <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">

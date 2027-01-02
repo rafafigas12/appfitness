@@ -189,7 +189,7 @@ export default function AccountSecuritySection({
   }
 
   return (
-    <section className="mx-auto mt-6 w-full max-w-2xl rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl sm:p-6">
+    <section className="hc-card mx-auto mt-6 w-full max-w-2xl rounded-3xl p-5 sm:p-6">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
@@ -201,8 +201,8 @@ export default function AccountSecuritySection({
             <ShieldCheck className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-zinc-50">
-              Dados da Conta & Segurança
+            <h2 className="font-display text-lg font-extrabold uppercase tracking-wide text-zinc-50">
+              Dados da Conta &amp; Segurança
             </h2>
             <p className="truncate text-xs text-zinc-400">{currentEmail}</p>
           </div>

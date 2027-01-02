@@ -95,7 +95,7 @@ export default async function PublicUserProfilePage({
           Voltar
         </Link>
 
-        <section className="space-y-6 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl sm:p-6">
+        <section className="hc-card space-y-6 rounded-3xl p-5 sm:p-6">
           {/* Avatar + Nome */}
           <div className="flex flex-wrap items-center gap-4">
             {profile.avatar_url ? (
@@ -112,7 +112,7 @@ export default async function PublicUserProfilePage({
 
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold text-zinc-50">
+                <h1 className="font-display text-2xl font-extrabold uppercase tracking-wide text-zinc-50">
                   {profile.full_name}
                 </h1>
                 {flag && <span className="text-lg">{flag}</span>}

@@ -797,10 +797,12 @@ export default function AthleteDayView({
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950 safe-top">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="hidden min-w-0 sm:block">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">
               Área do Atleta
             </span>
-            <h1 className="truncate text-lg font-bold">{athleteName}</h1>
+            <h1 className="font-display truncate text-xl font-extrabold uppercase tracking-wide text-zinc-50">
+              {athleteName}
+            </h1>
           </div>
 
           <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
@@ -1247,7 +1249,7 @@ export default function AthleteDayView({
       )}
 
       {/* Barra Semanal Mobile-First */}
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
         {weekDays.map((day) => {
           const isSelected = day.iso === selectedDate;
           return (
@@ -1255,18 +1257,24 @@ export default function AthleteDayView({
               key={day.iso}
               type="button"
               onClick={() => handleSelectDay(day.iso)}
-              className={`flex flex-col items-center rounded-xl border py-2 transition ${
+              className={`flex flex-col items-center rounded-2xl border py-2.5 transition ${
                 isSelected
-                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400'
-                  : 'border-zinc-800 bg-zinc-900/70 text-zinc-400'
+                  ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-300 shadow-[0_0_0_1px_rgba(16,185,129,0.25)]'
+                  : 'hc-card text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
               }`}
             >
-              <span className="text-[10px] uppercase">{day.dayName}</span>
-              <span className="mt-0.5 text-sm font-bold text-zinc-100">
+              <span className="text-[10px] font-semibold uppercase tracking-wider">
+                {day.dayName}
+              </span>
+              <span
+                className={`font-display mt-0.5 text-lg font-extrabold leading-none ${
+                  isSelected ? 'text-emerald-200' : 'text-zinc-100'
+                }`}
+              >
                 {day.dayNum}
               </span>
               <span
-                className={`mt-1 h-1.5 w-1.5 rounded-full ${
+                className={`mt-1.5 h-1.5 w-1.5 rounded-full ${
                   day.isCompleted
                     ? 'bg-emerald-400'
                     : day.hasWorkout
@@ -1330,22 +1338,22 @@ export default function AthleteDayView({
             return (
               <section
                 key={track.id}
-                className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900"
+                className="hc-card overflow-hidden rounded-3xl"
               >
                 {/* Cabeçalho clicável da Programação */}
                 <button
                   type="button"
                   onClick={() => toggleTrack(track.id)}
-                  className="flex w-full items-center justify-between gap-3 p-5 text-left transition hover:bg-zinc-800/40"
+                  className="flex w-full items-center justify-between gap-3 p-5 text-left transition hover:bg-white/[0.02]"
                 >
-                  <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">
                       Programação
                     </span>
-                    <h2 className="mt-0.5 text-lg font-bold text-zinc-100">
+                    <h2 className="font-display mt-0.5 truncate text-xl font-extrabold uppercase tracking-wide text-zinc-50">
                       {track.name}
                     </h2>
-                    <p className="mt-0.5 text-xs text-zinc-400">
+                    <p className="mt-0.5 truncate text-xs text-zinc-400">
                       {trackWorkouts.length > 0
                         ? trackWorkouts.map((w) => w.title).join(' • ')
                         : 'Sem treino publicado para este dia'}
@@ -1354,12 +1362,12 @@ export default function AthleteDayView({
 
                   <div className="flex shrink-0 items-center gap-2.5">
                     {trackWorkouts.length > 0 ? (
-                      <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
+                      <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {doneBlocks}/{totalBlocks}
                       </span>
                     ) : (
-                      <span className="rounded-full bg-zinc-800 px-2.5 py-1 text-[11px] text-zinc-400">
+                      <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-400">
                         Descanso
                       </span>
                     )}

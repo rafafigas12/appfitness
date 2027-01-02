@@ -213,7 +213,7 @@ export default function ProfileEditor({
 
       <form
         onSubmit={handleSave}
-        className="rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl sm:p-6"
+        className="hc-card rounded-3xl p-5 sm:p-6"
       >
         <button
           type="button"
@@ -236,7 +236,7 @@ export default function ProfileEditor({
               )}
             </div>
             <div className="min-w-0">
-              <h1 className="text-base font-bold text-zinc-50">
+              <h1 className="font-display text-lg font-extrabold uppercase tracking-wide text-zinc-50">
                 Dados do Perfil
               </h1>
               <p className="truncate text-xs text-zinc-400">

@@ -116,11 +116,14 @@ export default function ReadinessCard({
     const badge = getReadinessBadge(score);
 
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 px-4 py-3">
+      <div className="hc-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
             <Activity className="h-4 w-4 text-emerald-400" />
-            Prontidão: <span className="text-white">{score}%</span>
+            Prontidão:{' '}
+            <span className="font-display text-base font-extrabold text-white">
+              {score}%
+            </span>
           </div>
           <span
             className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${badge.classes}`}

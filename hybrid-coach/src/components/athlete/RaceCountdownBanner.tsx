@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Calendar, Flag, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Flag, Plus, Target, Trash2, X } from 'lucide-react';
 
 type RaceType = 'hyrox' | 'crossfit' | 'running' | 'other';
 
@@ -151,11 +151,11 @@ export default function RaceCountdownBanner({
               }`}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl border border-amber-500/40 bg-zinc-950 text-amber-300">
-                  <span className="font-mono text-base font-bold leading-none">
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-amber-500/40 bg-zinc-950 text-amber-300">
+                  <span className="font-display text-xl font-extrabold leading-none">
                     {days}
                   </span>
-                  <span className="text-[9px] uppercase tracking-wider text-zinc-400">
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
                     {days === 1 ? 'dia' : 'dias'}
                   </span>
                 </div>
@@ -167,7 +167,7 @@ export default function RaceCountdownBanner({
                     >
                       {meta.label}
                     </span>
-                    <h3 className="truncate text-sm font-bold text-zinc-100">
+                    <h3 className="font-display truncate text-base font-extrabold uppercase tracking-wide text-zinc-50">
                       {nextRace.title}
                     </h3>
                   </div>
@@ -183,8 +183,9 @@ export default function RaceCountdownBanner({
                       </span>
                     )}
                     {nextRace.goal_notes && (
-                      <span className="text-zinc-300">
-                        • 🎯 {nextRace.goal_notes}
+                      <span className="inline-flex items-center gap-1 text-zinc-200">
+                        • <Target className="h-3 w-3 text-amber-400" />
+                        {nextRace.goal_notes}
                       </span>
                     )}
                   </p>

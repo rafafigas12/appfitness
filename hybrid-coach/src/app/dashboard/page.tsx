@@ -117,10 +117,12 @@ export default async function CoachDashboard() {
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950 safe-top">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 sm:flex-nowrap sm:gap-3 sm:px-6">
           <div className="min-w-0">
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              HybridCoach
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">
+              HybridCoach · Treinador
             </span>
-            <h1 className="truncate text-lg font-bold">Olá, {displayName}</h1>
+            <h1 className="font-display truncate text-xl font-extrabold uppercase tracking-wide text-zinc-50">
+              Olá, {displayName}
+            </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
             <NotificationBell userId={user.id} />
